@@ -26,12 +26,12 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
 
      ```sh
      /opt/homebrew/bin/python3 \
-       ~/.gemini/shared/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
+       ~/.gemini/config/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
      ```
 
    - The script reads `.agents/atdd.json` (`docs_dir`) automatically when
      present. Try sandboxed first; if it exits non-zero because reading
-     `~/.gemini/shared/`, `~/Library/CloudStorage/`, or `git`
+     `~/.gemini/config/`, `~/Library/CloudStorage/`, or `git`
      (`/var/db/xcode_select_link`) is blocked by the sandbox, retry that exact
      same single command with `BypassSandbox: true`.
 

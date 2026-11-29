@@ -1,42 +1,51 @@
 #!/opt/homebrew/bin/python3
-"""Install, inspect, or uninstall agent-kit symlinks and skills.json registration."""
+"""Install, inspect, or uninstall agent-kit into ~/.gemini/config/."""
 
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import unittest
 
 
 REPO_ROOT = Path(__file__).resolve().parent
+MARKER_FILENAME = ".agent-kit-managed"
+MANIFEST_FILENAME = ".agent-kit-manifest.json"
+IGNORED_NAMES = {"__pycache__", ".DS_Store"}
+IGNORED_SUFFIXES = (".pyc", ".pyo")
 
 
 @dataclass(frozen=True)
-class LinkTarget:
-    """Represents a single symlink mapping from repo source to ~/.gemini destination."""
+class InstallTarget:
+    """Represents one skill, agent, or plugin mapping from repo to ~/.gemini/config."""
 
     kind: str
     source: Path
     destination: Path
+    is_dir: bool
 
 
-def discover_links(repo_root: Path, gemini_dir: Path) -> list[LinkTarget]:
-    """Discover all skills, agents, and plugins to link into gemini_dir."""
-    links: list[LinkTarget] = []
+def discover_targets(repo_root: Path, gemini_dir: Path) -> list[InstallTarget]:
+    """Discover all skills, agents, and plugins to install into <gemini_dir>/config."""
+    targets: list[InstallTarget] = []
+    config_dir = gemini_dir / "config"
 
     skills_dir = repo_root / "skills"
     if skills_dir.is_dir():
         for entry in sorted(skills_dir.iterdir()):
             if entry.is_dir() and (entry / "SKILL.md").is_file():
-                links.append(
-                    LinkTarget(
+                targets.append(
+                    InstallTarget(
                         kind="skill",
                         source=entry.resolve(),
-                        destination=gemini_dir / "shared" / "skills" / entry.name,
+                        destination=config_dir / "skills" / entry.name,
+                        is_dir=True,
                     )
                 )
 
@@ -44,11 +53,12 @@ def discover_links(repo_root: Path, gemini_dir: Path) -> list[LinkTarget]:
     if agents_dir.is_dir():
         for entry in sorted(agents_dir.glob("*.md")):
             if entry.is_file():
-                links.append(
-                    LinkTarget(
+                targets.append(
+                    InstallTarget(
                         kind="agent",
                         source=entry.resolve(),
-                        destination=gemini_dir / "config" / "agents" / entry.name,
+                        destination=config_dir / "agents" / entry.name,
+                        is_dir=False,
                     )
                 )
 
@@ -56,23 +66,16 @@ def discover_links(repo_root: Path, gemini_dir: Path) -> list[LinkTarget]:
     if plugins_dir.is_dir():
         for entry in sorted(plugins_dir.iterdir()):
             if entry.is_dir() and (entry / "plugin.json").is_file():
-                links.append(
-                    LinkTarget(
+                targets.append(
+                    InstallTarget(
                         kind="plugin",
                         source=entry.resolve(),
-                        destination=gemini_dir / "shared" / "plugins" / entry.name,
+                        destination=config_dir / "plugins" / entry.name,
+                        is_dir=True,
                     )
                 )
 
-    return links
-
-
-def skills_entry_path(gemini_dir: Path) -> str:
-    """Return the path string to register in skills.json."""
-    default_gemini = (Path.home() / ".gemini").resolve()
-    if gemini_dir.resolve() == default_gemini:
-        return "~/.gemini/shared/skills"
-    return str(gemini_dir.resolve() / "shared" / "skills")
+    return targets
 
 
 def _resolved_symlink_target(path: Path) -> Path | None:
@@ -91,223 +94,402 @@ def _is_inside_repo(path: Path, repo_root: Path) -> bool:
         return False
 
 
-def _read_skills_json(skills_json_path: Path) -> tuple[dict[str, object], list[str]]:
-    if not skills_json_path.exists():
-        return {}, []
+def _ignore_copy_entries(_directory: str, names: list[str]) -> set[str]:
+    return {
+        name
+        for name in names
+        if name in IGNORED_NAMES or name.endswith(IGNORED_SUFFIXES)
+    }
+
+
+def _compute_dir_digest(source_dir: Path, common_lib: Path | None) -> str:
+    hasher = hashlib.sha256()
+    for path in sorted(p for p in source_dir.rglob("*") if p.is_file()):
+        if any(part in IGNORED_NAMES for part in path.parts):
+            continue
+        if path.name == MARKER_FILENAME or path.suffix in IGNORED_SUFFIXES:
+            continue
+        rel = path.relative_to(source_dir).as_posix()
+        hasher.update(rel.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(path.read_bytes())
+        hasher.update(b"\0")
+
+    if common_lib is not None and common_lib.is_file():
+        hasher.update(b"lib/agent_kit_common.py\0")
+        hasher.update(common_lib.read_bytes())
+        hasher.update(b"\0")
+
+    return hasher.hexdigest()
+
+
+def _compute_file_digest(source_file: Path) -> str:
+    return hashlib.sha256(source_file.read_bytes()).hexdigest()
+
+
+def _read_marker(dest_dir: Path) -> dict[str, object] | None:
+    marker_path = dest_dir / MARKER_FILENAME
+    if not marker_path.is_file():
+        return None
     try:
-        data = json.loads(skills_json_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        return {}, [f"Invalid JSON in {skills_json_path}: {exc}"]
-    if not isinstance(data, dict):
-        return {}, [f"{skills_json_path} must contain a JSON object."]
-    entries = data.get("entries")
-    if entries is not None and not isinstance(entries, list):
-        return {}, [f"{skills_json_path} 'entries' must be an array."]
-    return data, []
+        data = json.loads(marker_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
-def _skills_json_has_entry(data: dict[str, object], target_entry: str, gemini_dir: Path) -> bool:
-    entries = data.get("entries")
-    if not isinstance(entries, list):
+def _manifest_path(gemini_dir: Path) -> Path:
+    return gemini_dir / "config" / MANIFEST_FILENAME
+
+
+def _read_manifest(gemini_dir: Path) -> dict[str, object]:
+    path = _manifest_path(gemini_dir)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_manifest(gemini_dir: Path, data: dict[str, object]) -> None:
+    path = _manifest_path(gemini_dir)
+    if not data or (not data.get("agents")):
+        if path.exists():
+            path.unlink()
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _common_lib_for_target(repo_root: Path, target: InstallTarget) -> Path | None:
+    candidate = repo_root / "lib" / "agent_kit_common.py"
+    if target.is_dir and candidate.is_file() and list(target.source.rglob("*.py")):
+        return candidate
+    return None
+
+
+def _copy_target_dir(
+    target: InstallTarget, repo_root: Path, digest: str
+) -> None:
+    if target.destination.is_symlink():
+        target.destination.unlink()
+    elif target.destination.exists():
+        shutil.rmtree(target.destination)
+
+    target.destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        target.source,
+        target.destination,
+        ignore=_ignore_copy_entries,
+    )
+
+    common_lib = _common_lib_for_target(repo_root, target)
+    if common_lib is not None:
+        dest_lib = target.destination / "lib" / "agent_kit_common.py"
+        dest_lib.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(common_lib, dest_lib)
+
+    marker = {
+        "repo_root": str(repo_root.resolve()),
+        "source": str(target.source),
+        "mode": "copy",
+        "digest": digest,
+    }
+    (target.destination / MARKER_FILENAME).write_text(
+        json.dumps(marker, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _is_managed_copy_dir(dest: Path, repo_root: Path) -> bool:
+    marker = _read_marker(dest)
+    if marker is None:
         return False
-    expected_abs = (gemini_dir / "shared" / "skills").resolve()
-    for item in entries:
-        if not isinstance(item, dict):
-            continue
-        raw_path = item.get("path")
-        if not isinstance(raw_path, str):
-            continue
-        if raw_path == target_entry:
-            return True
-        if Path(os.path.expanduser(raw_path)).resolve() == expected_abs:
-            return True
-    return False
+    src = marker.get("source")
+    return isinstance(src, str) and _is_inside_repo(Path(src), repo_root)
+
+
+def _is_managed_copy_agent(
+    dest: Path, manifest: dict[str, object], repo_root: Path
+) -> dict[str, object] | None:
+    agents = manifest.get("agents")
+    if not isinstance(agents, dict):
+        return None
+    entry = agents.get(dest.name)
+    if not isinstance(entry, dict):
+        return None
+    src = entry.get("source")
+    if isinstance(src, str) and _is_inside_repo(Path(src), repo_root):
+        return entry
+    return None
 
 
 def check_status(
     repo_root: Path = REPO_ROOT,
     gemini_dir: Path = Path.home() / ".gemini",
 ) -> tuple[bool, list[str], list[str]]:
-    """Inspect current symlink and skills.json registration state without modifying files."""
-    links = discover_links(repo_root, gemini_dir)
+    """Inspect current symlink or managed copy state without modifying files."""
+    targets = discover_targets(repo_root, gemini_dir)
+    manifest = _read_manifest(gemini_dir)
     lines: list[str] = []
     errors: list[str] = []
     synced = True
 
-    for link in links:
-        dest = link.destination
+    for target in targets:
+        dest = target.destination
         if dest.is_symlink():
-            target = _resolved_symlink_target(dest)
-            if target == link.source:
-                lines.append(f"[ok]      {link.kind}: {dest} -> {link.source}")
+            actual = _resolved_symlink_target(dest)
+            if actual == target.source:
+                lines.append(f"[ok]       {target.kind} (symlink): {dest} -> {target.source}")
             else:
                 synced = False
                 lines.append(
-                    f"[drift]   {link.kind}: {dest} -> {target} (expected {link.source})"
+                    f"[drift]    {target.kind}: {dest} -> {actual} (expected {target.source})"
                 )
+        elif target.is_dir and dest.is_dir():
+            marker = _read_marker(dest)
+            if marker is None:
+                synced = False
+                lines.append(f"[conflict] {target.kind}: {dest} exists (unmanaged directory)")
+            else:
+                expected_digest = _compute_dir_digest(
+                    target.source, _common_lib_for_target(repo_root, target)
+                )
+                if marker.get("digest") == expected_digest:
+                    lines.append(f"[ok]       {target.kind} (copy): {dest}")
+                else:
+                    synced = False
+                    lines.append(f"[outdated] {target.kind} (copy): {dest}")
+        elif not target.is_dir and dest.is_file():
+            entry = _is_managed_copy_agent(dest, manifest, repo_root)
+            if entry is None:
+                synced = False
+                lines.append(f"[conflict] {target.kind}: {dest} exists (unmanaged file)")
+            else:
+                expected_digest = _compute_file_digest(target.source)
+                actual_digest = _compute_file_digest(dest)
+                if entry.get("digest") == expected_digest and actual_digest == expected_digest:
+                    lines.append(f"[ok]       {target.kind} (copy): {dest}")
+                else:
+                    synced = False
+                    lines.append(f"[outdated] {target.kind} (copy): {dest}")
         elif dest.exists():
             synced = False
-            lines.append(
-                f"[conflict] {link.kind}: {dest} exists as non-symlink"
-            )
+            lines.append(f"[conflict] {target.kind}: {dest} exists")
         else:
             synced = False
-            lines.append(f"[missing] {link.kind}: {dest} -> {link.source}")
-
-    skills_json_path = gemini_dir / "config" / "skills.json"
-    expected_entry = skills_entry_path(gemini_dir)
-    data, read_errors = _read_skills_json(skills_json_path)
-    if read_errors:
-        synced = False
-        errors.extend(read_errors)
-    elif not skills_json_path.exists():
-        synced = False
-        lines.append(f"[missing] skills.json: {skills_json_path} (needs {expected_entry})")
-    elif _skills_json_has_entry(data, expected_entry, gemini_dir):
-        lines.append(f"[ok]      skills.json: {skills_json_path} includes {expected_entry}")
-    else:
-        synced = False
-        lines.append(f"[missing] skills.json: {skills_json_path} lacks {expected_entry}")
+            lines.append(f"[missing]  {target.kind}: {dest} -> {target.source}")
 
     return synced, lines, errors
 
 
-def install_links(
+def install_targets(
     repo_root: Path = REPO_ROOT,
     gemini_dir: Path = Path.home() / ".gemini",
     *,
+    mode: str = "symlink",
     dry_run: bool = False,
     force: bool = False,
 ) -> tuple[int, list[str], list[str]]:
-    """Create symlinks and merge skills.json entry cleanly and idempotently."""
-    links = discover_links(repo_root, gemini_dir)
+    """Install skills, agents, and plugins into <gemini_dir>/config/."""
+    if mode not in ("symlink", "copy"):
+        return 1, [], [f"Unsupported install mode '{mode}' (use 'symlink' or 'copy')."]
+
+    targets = discover_targets(repo_root, gemini_dir)
+    manifest = _read_manifest(gemini_dir)
+    manifest_changed = False
     lines: list[str] = []
     errors: list[str] = []
     prefix = "[dry-run] " if dry_run else ""
 
-    for link in links:
-        dest = link.destination
-        if dest.is_symlink():
-            target = _resolved_symlink_target(dest)
-            if target == link.source:
-                lines.append(f"[up to date] {link.kind}: {dest} -> {link.source}")
-                continue
-            if not force:
+    for target in targets:
+        dest = target.destination
+        if mode == "symlink":
+            if dest.is_symlink():
+                actual = _resolved_symlink_target(dest)
+                if actual == target.source:
+                    lines.append(f"[up to date] {target.kind}: {dest} -> {target.source}")
+                    continue
+                if not force:
+                    errors.append(
+                        f"Conflicting symlink at {dest} -> {actual} (pass --force to replace)"
+                    )
+                    continue
+                lines.append(f"{prefix}[replace]    {target.kind}: {dest} -> {target.source}")
+                if not dry_run:
+                    dest.unlink()
+                    dest.symlink_to(target.source)
+            elif target.is_dir and dest.is_dir() and _is_managed_copy_dir(dest, repo_root):
+                lines.append(f"{prefix}[switch]     {target.kind}: {dest} -> {target.source}")
+                if not dry_run:
+                    shutil.rmtree(dest)
+                    dest.symlink_to(target.source)
+            elif not target.is_dir and dest.is_file() and _is_managed_copy_agent(dest, manifest, repo_root):
+                lines.append(f"{prefix}[switch]     {target.kind}: {dest} -> {target.source}")
+                if not dry_run:
+                    dest.unlink()
+                    dest.symlink_to(target.source)
+                    agents_map = manifest.get("agents")
+                    if isinstance(agents_map, dict):
+                        agents_map.pop(dest.name, None)
+                        manifest_changed = True
+            elif dest.exists():
                 errors.append(
-                    f"Conflicting symlink at {dest} -> {target} (pass --force to replace)"
+                    f"Cannot overwrite unmanaged target at {dest}; remove or move it manually."
                 )
-                continue
-            lines.append(f"{prefix}[replace]    {link.kind}: {dest} -> {link.source}")
-            if not dry_run:
-                dest.unlink()
-                dest.symlink_to(link.source)
-        elif dest.exists():
-            errors.append(
-                f"Cannot overwrite non-symlink at {dest}; move or remove it manually."
-            )
-        else:
-            lines.append(f"{prefix}[link]       {link.kind}: {dest} -> {link.source}")
-            if not dry_run:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.symlink_to(link.source)
+            else:
+                lines.append(f"{prefix}[link]       {target.kind}: {dest} -> {target.source}")
+                if not dry_run:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.symlink_to(target.source)
+            continue
 
-    skills_json_path = gemini_dir / "config" / "skills.json"
-    expected_entry = skills_entry_path(gemini_dir)
-    data, read_errors = _read_skills_json(skills_json_path)
-    if read_errors:
-        errors.extend(read_errors)
-    elif _skills_json_has_entry(data, expected_entry, gemini_dir):
-        lines.append(f"[up to date] skills.json: {skills_json_path} ({expected_entry})")
-    else:
-        action = "update" if skills_json_path.exists() else "create"
-        lines.append(f"{prefix}[{action}]     skills.json: {skills_json_path} (+ {expected_entry})")
-        if not dry_run:
-            existing_entries = data.get("entries")
-            entries_list: list[object] = list(existing_entries) if isinstance(existing_entries, list) else []
-            entries_list.append({"path": expected_entry})
-            updated = dict(data)
-            updated["entries"] = entries_list
-            skills_json_path.parent.mkdir(parents=True, exist_ok=True)
-            skills_json_path.write_text(
-                json.dumps(updated, indent=2) + "\n", encoding="utf-8"
+        # mode == "copy"
+        if target.is_dir:
+            digest = _compute_dir_digest(
+                target.source, _common_lib_for_target(repo_root, target)
             )
+            if dest.is_symlink():
+                actual = _resolved_symlink_target(dest)
+                if actual != target.source and not force:
+                    errors.append(
+                        f"Conflicting symlink at {dest} -> {actual} (pass --force to replace)"
+                    )
+                    continue
+                lines.append(f"{prefix}[copy]       {target.kind}: {dest}")
+                if not dry_run:
+                    _copy_target_dir(target, repo_root, digest)
+            elif dest.is_dir():
+                marker = _read_marker(dest)
+                if marker is None:
+                    errors.append(
+                        f"Cannot overwrite unmanaged directory at {dest}; remove or move it manually."
+                    )
+                    continue
+                if marker.get("digest") == digest:
+                    lines.append(f"[up to date] {target.kind}: {dest}")
+                    continue
+                lines.append(f"{prefix}[update]     {target.kind}: {dest}")
+                if not dry_run:
+                    _copy_target_dir(target, repo_root, digest)
+            elif dest.exists():
+                errors.append(
+                    f"Cannot overwrite unmanaged file at {dest}; remove or move it manually."
+                )
+            else:
+                lines.append(f"{prefix}[copy]       {target.kind}: {dest}")
+                if not dry_run:
+                    _copy_target_dir(target, repo_root, digest)
+        else:
+            digest = _compute_file_digest(target.source)
+            if dest.is_symlink():
+                actual = _resolved_symlink_target(dest)
+                if actual != target.source and not force:
+                    errors.append(
+                        f"Conflicting symlink at {dest} -> {actual} (pass --force to replace)"
+                    )
+                    continue
+                lines.append(f"{prefix}[copy]       {target.kind}: {dest}")
+                if not dry_run:
+                    dest.unlink()
+                    shutil.copy2(target.source, dest)
+                    agents_map = manifest.setdefault("agents", {})
+                    if isinstance(agents_map, dict):
+                        agents_map[dest.name] = {
+                            "source": str(target.source),
+                            "digest": digest,
+                        }
+                        manifest_changed = True
+            elif dest.is_file():
+                entry = _is_managed_copy_agent(dest, manifest, repo_root)
+                if entry is None:
+                    errors.append(
+                        f"Cannot overwrite unmanaged file at {dest}; remove or move it manually."
+                    )
+                    continue
+                if entry.get("digest") == digest and _compute_file_digest(dest) == digest:
+                    lines.append(f"[up to date] {target.kind}: {dest}")
+                    continue
+                lines.append(f"{prefix}[update]     {target.kind}: {dest}")
+                if not dry_run:
+                    shutil.copy2(target.source, dest)
+                    entry["digest"] = digest
+                    manifest_changed = True
+            elif dest.exists():
+                errors.append(
+                    f"Cannot overwrite unmanaged target at {dest}; remove or move it manually."
+                )
+            else:
+                lines.append(f"{prefix}[copy]       {target.kind}: {dest}")
+                if not dry_run:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(target.source, dest)
+                    agents_map = manifest.setdefault("agents", {})
+                    if isinstance(agents_map, dict):
+                        agents_map[dest.name] = {
+                            "source": str(target.source),
+                            "digest": digest,
+                        }
+                        manifest_changed = True
+
+    if manifest_changed and not dry_run:
+        _write_manifest(gemini_dir, manifest)
 
     return (1 if errors else 0), lines, errors
 
 
-def uninstall_links(
+def uninstall_targets(
     repo_root: Path = REPO_ROOT,
     gemini_dir: Path = Path.home() / ".gemini",
     *,
     dry_run: bool = False,
 ) -> tuple[int, list[str], list[str]]:
-    """Remove only symlinks pointing inside repo_root and remove this repo's skills.json entry."""
-    links = discover_links(repo_root, gemini_dir)
+    """Remove only symlinks or managed copies originating from repo_root."""
+    targets = discover_targets(repo_root, gemini_dir)
+    manifest = _read_manifest(gemini_dir)
+    manifest_changed = False
     lines: list[str] = []
     errors: list[str] = []
     prefix = "[dry-run] " if dry_run else ""
 
-    for link in links:
-        dest = link.destination
+    for target in targets:
+        dest = target.destination
         if dest.is_symlink():
-            target = _resolved_symlink_target(dest)
-            if target is not None and _is_inside_repo(target, repo_root):
-                lines.append(f"{prefix}[unlink]     {link.kind}: {dest}")
+            actual = _resolved_symlink_target(dest)
+            if actual is not None and _is_inside_repo(actual, repo_root):
+                lines.append(f"{prefix}[unlink]     {target.kind}: {dest}")
                 if not dry_run:
                     dest.unlink()
             else:
                 lines.append(
-                    f"[skip]       {link.kind}: {dest} points outside {repo_root}"
+                    f"[skip]       {target.kind}: {dest} points outside {repo_root}"
                 )
+        elif target.is_dir and dest.is_dir():
+            if _is_managed_copy_dir(dest, repo_root):
+                lines.append(f"{prefix}[remove]     {target.kind}: {dest}")
+                if not dry_run:
+                    shutil.rmtree(dest)
+            else:
+                lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
+        elif not target.is_dir and dest.is_file():
+            if _is_managed_copy_agent(dest, manifest, repo_root) is not None:
+                lines.append(f"{prefix}[remove]     {target.kind}: {dest}")
+                if not dry_run:
+                    dest.unlink()
+                    agents_map = manifest.get("agents")
+                    if isinstance(agents_map, dict):
+                        agents_map.pop(dest.name, None)
+                        manifest_changed = True
+            else:
+                lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
         elif dest.exists():
-            lines.append(f"[skip]       {link.kind}: {dest} is not a symlink")
+            lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
         else:
-            lines.append(f"[absent]     {link.kind}: {dest}")
+            lines.append(f"[absent]     {target.kind}: {dest}")
 
-    skills_json_path = gemini_dir / "config" / "skills.json"
-    if not skills_json_path.exists():
-        lines.append(f"[absent]     skills.json: {skills_json_path}")
-        return 0, lines, errors
-
-    data, read_errors = _read_skills_json(skills_json_path)
-    if read_errors:
-        errors.extend(read_errors)
-        return 1, lines, errors
-
-    expected_entry = skills_entry_path(gemini_dir)
-    expected_abs = (gemini_dir / "shared" / "skills").resolve()
-    entries = data.get("entries")
-    if isinstance(entries, list):
-        filtered: list[object] = []
-        removed = False
-        for item in entries:
-            if isinstance(item, dict) and isinstance(item.get("path"), str):
-                raw_path = item["path"]
-                if (
-                    raw_path == expected_entry
-                    or Path(os.path.expanduser(raw_path)).resolve() == expected_abs
-                ):
-                    removed = True
-                    continue
-            filtered.append(item)
-
-        if removed:
-            lines.append(
-                f"{prefix}[remove]     skills.json: removed {expected_entry} from {skills_json_path}"
-            )
-            if not dry_run:
-                updated = dict(data)
-                if filtered:
-                    updated["entries"] = filtered
-                else:
-                    updated.pop("entries", None)
-                skills_json_path.write_text(
-                    json.dumps(updated, indent=2) + "\n", encoding="utf-8"
-                )
-        else:
-            lines.append(
-                f"[up to date] skills.json: {expected_entry} not present in {skills_json_path}"
-            )
+    if manifest_changed and not dry_run:
+        _write_manifest(gemini_dir, manifest)
 
     return 0, lines, errors
 
@@ -315,23 +497,29 @@ def uninstall_links(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
-        description="Install, check, or uninstall agent-kit links in ~/.gemini."
+        description="Install, check, or uninstall agent-kit into ~/.gemini/config/."
     )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
         "--status",
         action="store_true",
-        help="Check symlink and skills.json status (exit 0 if synced, 1 if missing/drifted).",
+        help="Check installation status (exit 0 if synced, 1 if missing/drifted).",
     )
-    mode.add_argument(
+    mode_group.add_argument(
         "--uninstall",
         action="store_true",
-        help="Remove agent-kit symlinks and skills.json registration.",
+        help="Remove agent-kit symlinks or managed copies.",
     )
-    mode.add_argument(
+    mode_group.add_argument(
         "--test",
         action="store_true",
         help="Run installer unit tests.",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("symlink", "copy"),
+        default="symlink",
+        help="Install mode: symlink (default) or copy.",
     )
     parser.add_argument(
         "--gemini-dir",
@@ -347,7 +535,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Replace conflicting existing symlinks (never deletes non-symlinks).",
+        help="Replace conflicting existing symlinks (never deletes unmanaged files).",
     )
     return parser.parse_args(argv)
 
@@ -371,13 +559,14 @@ def main(
         synced, lines, errors = check_status(repo_root, args.gemini_dir)
         code = 0 if synced and not errors else 1
     elif args.uninstall:
-        code, lines, errors = uninstall_links(
+        code, lines, errors = uninstall_targets(
             repo_root, args.gemini_dir, dry_run=args.dry_run
         )
     else:
-        code, lines, errors = install_links(
+        code, lines, errors = install_targets(
             repo_root,
             args.gemini_dir,
+            mode=args.mode,
             dry_run=args.dry_run,
             force=args.force,
         )

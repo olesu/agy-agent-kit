@@ -1,23 +1,24 @@
 # agent-kit
 
-Centralized, version-controlled Antigravity customizations: global skills and
-agents paired with opt-in project plugins and repo-local configuration.
+Centralized, version-controlled Antigravity customizations: global skills,
+agents, and plugins paired with concise project-local `GEMINI.md` and
+`.agents/atdd.json` configuration.
 
 ## Repository Layout
 
 ```text
 agent-kit/
-├── install.py                  # Python installer/uninstaller for ~/.gemini/
+├── install.py                  # Python installer/uninstaller for ~/.gemini/config/
 ├── lib/agent_kit_common.py     # Shared git, URI, config, and Drive helpers
+├── templates/atdd-rules.md     # Reference ATDD & Hexagonal guardrails for GEMINI.md
 ├── skills/
-│   └── git-commit/             # Always-global Conventional Commit skill
+│   └── git-commit/             # Global Conventional Commit skill
 ├── agents/
-│   ├── code-reviewer.md        # Always-global read-only code reviewer
-│   └── refactorer.md           # Always-global green-to-green refactorer
+│   ├── code-reviewer.md        # Global read-only code reviewer
+│   └── refactorer.md           # Global green-to-green refactorer
 ├── plugins/
-│   └── atdd-kit/               # Opt-in ATDD + Hexagonal plugin
+│   └── atdd-kit/               # Global ATDD skills & agents (no global rules)
 │       ├── plugin.json
-│       ├── rules/AGENTS.md
 │       ├── agents/{shaper,skeptic,atdd-reviewer}.md
 │       └── skills/{atdd-review,atdd-todo,implement-spec,refactor,three-amigos,whats-next}/
 ├── scripts/verify.py           # Unit tests + markdownlint + agy plugin validate
@@ -26,8 +27,7 @@ agent-kit/
 
 ## Installation & Verification
 
-Install symlinks and register `~/.gemini/shared/skills` in
-`~/.gemini/config/skills.json` (never modifies `~/.gemini/config/config.json`):
+Install into `~/.gemini/config/` (never modifies `~/.gemini/config/config.json`):
 
 ```sh
 /opt/homebrew/bin/python3 install.py --dry-run
@@ -35,7 +35,11 @@ Install symlinks and register `~/.gemini/shared/skills` in
 /opt/homebrew/bin/python3 install.py --status
 ```
 
-To unlink cleanly later:
+Use `--mode copy` if you prefer copied files over symlinks (`install.py`
+vendors `lib/agent_kit_common.py` and tracks managed copies via
+`.agent-kit-managed` and `.agent-kit-manifest.json`).
+
+To uninstall cleanly later:
 
 ```sh
 /opt/homebrew/bin/python3 install.py --uninstall
@@ -47,19 +51,9 @@ Run all repository checks:
 /opt/homebrew/bin/python3 scripts/verify.py
 ```
 
-## Opting a Project into `atdd-kit`
+## Configuring an ATDD Project
 
-1. Add `<repo>/.agents/plugins.json`:
-
-   ```json
-   {
-     "entries": [
-       { "path": "~/.gemini/shared/plugins", "include_only": ["atdd-kit"] }
-     ]
-   }
-   ```
-
-2. Add `<repo>/.agents/atdd.json` (all fields optional):
+1. Add `<repo>/.agents/atdd.json` (all fields optional):
 
    ```json
    {
@@ -74,5 +68,6 @@ Run all repository checks:
    }
    ```
 
-3. Keep `<repo>/GEMINI.md` focused strictly on local architecture folders,
-   language/concurrency rules, verification commands, and domain actors.
+2. Keep `<repo>/GEMINI.md` focused on local architecture folders,
+   language/concurrency rules, verification commands, domain actors, and a
+   concise ATDD/TDD guardrail block (see `templates/atdd-rules.md`).

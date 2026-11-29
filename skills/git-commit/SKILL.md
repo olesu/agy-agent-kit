@@ -8,7 +8,7 @@ description: >-
 
 # Git Commit Workflow
 
-Use `~/.gemini/shared/skills/git-commit/scripts/git_commit.py` to inspect
+Use `~/.gemini/config/skills/git-commit/scripts/git_commit.py` to inspect
 changes and create scoped Conventional Commits without ad-hoc `git` shell
 chains.
 
@@ -32,10 +32,10 @@ chains.
 
    ```sh
    /opt/homebrew/bin/python3 \
-     ~/.gemini/shared/skills/git-commit/scripts/git_commit.py --inspect
+     ~/.gemini/config/skills/git-commit/scripts/git_commit.py --inspect
    ```
 
-   - Retry with `BypassSandbox: true` if reading `~/.gemini/shared/` or running
+   - Retry with `BypassSandbox: true` if reading `~/.gemini/config/` or running
      `git` (`/var/db/xcode_select_link`) is blocked inside the sandbox.
 
 2. **Prepare commit scope and message:**
@@ -49,7 +49,7 @@ chains.
 
    ```sh
    /opt/homebrew/bin/python3 \
-     ~/.gemini/shared/skills/git-commit/scripts/git_commit.py \
+     ~/.gemini/config/skills/git-commit/scripts/git_commit.py \
      -m "<subject>" -- <file1> <file2>
    ```
 

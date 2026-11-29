@@ -2,7 +2,7 @@
   "name": "atdd-kit",
   "displayName": "ATDD & Hexagonal Kit",
   "version": "0.1.0",
-  "description": "Acceptance Test-Driven Development and Hexagonal Architecture workflow, skills, rules, and Three Amigos agents.",
+  "description": "Global skills and Three Amigos / review agents for Acceptance Test-Driven Development and Hexagonal Architecture projects.",
   "suggestedPrompts": [
     "Run a Three Amigos workshop for the next feature",
     "What is next in the ATDD backlog and missing specs?",

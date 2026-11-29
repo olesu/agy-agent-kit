@@ -1,18 +1,12 @@
 # ATDD & Hexagonal Kit (`atdd-kit`)
 
-Opt-in Antigravity plugin providing Acceptance Test-Driven Development (ATDD)
-and Hexagonal Architecture rules, skills, and subagents (`shaper`, `skeptic`,
-`atdd-reviewer`).
+Antigravity plugin providing Acceptance Test-Driven Development (ATDD) skills
+and subagents (`shaper`, `skeptic`, `atdd-reviewer`) without injecting global
+rules into non-ATDD repositories.
 
-Enable per repository via `.agents/plugins.json`:
+Install globally into `~/.gemini/config/plugins/atdd-kit` via `install.py`, and
+pair each ATDD repository with:
 
-```json
-{
-  "entries": [
-    { "path": "~/.gemini/shared/plugins", "include_only": ["atdd-kit"] }
-  ]
-}
-```
-
-Pair with a concise project `GEMINI.md` and `.agents/atdd.json` for local folder
-paths, verification commands, stack rules, and external docs directory.
+- `.agents/atdd.json` (local folder paths, profile, docs dir, blocked globs)
+- `GEMINI.md` (standing ATDD guardrails — see `templates/atdd-rules.md` — plus
+  stack/architecture rules and verification commands)

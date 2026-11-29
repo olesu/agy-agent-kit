@@ -45,10 +45,10 @@ synthesizing for the Business Amigo:
 
    ```sh
    /opt/homebrew/bin/python3 \
-     ~/.gemini/shared/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
+     ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
    ```
 
-   Try sandboxed first; if reading `~/.gemini/shared/` or Google Drive fails,
+   Try sandboxed first; if reading `~/.gemini/config/` or Google Drive fails,
    retry that exact single command with `BypassSandbox: true` (or pass
    `--no-drive` if Drive is unavailable). The script automatically reads
    `.agents/atdd.json` (`docs_dir`, `snapshot_profile`, `specs_dir`, `dsl_dir`,
@@ -124,12 +124,12 @@ using `save_workshop_doc.py` (piping the markdown via stdin or passing `--input
 
 ```sh
 /opt/homebrew/bin/python3 \
-  ~/.gemini/shared/plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py \
+  ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py \
   --slug <feature-slug>
 ```
 
 Try sandboxed first (or `--dry-run` to validate first); retry with
-`BypassSandbox: true` only if reading `~/.gemini/shared/` or writing to
+`BypassSandbox: true` only if reading `~/.gemini/config/` or writing to
 `~/Library/CloudStorage/` is blocked. The script enforces kebab-case
 `three-amigos-<feature-slug>.md` naming, refuses repo writes and unresolved
 `[Blocker]` tags, checks required sections and a Given/When/Then table (plus
