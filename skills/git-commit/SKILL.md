@@ -2,8 +2,10 @@
 name: git-commit
 description: >-
   Inspects working tree changes and creates clean, scoped Conventional Commits
-  using a helper script with path and message guardrails. Use when the user
-  asks to commit changes in any repository.
+  via a helper script with path and message guardrails. Use whenever the user
+  asks to commit changes in any repository; read this SKILL.md first before
+  running any git command (do not run ad-hoc git status, diff, or log in
+  parallel).
 ---
 
 # Git Commit Workflow
@@ -14,6 +16,10 @@ chains.
 
 ## Guardrails
 
+- **Helper Script Only:** Read this skill before running any `git` command.
+  Always use `git_commit.py --inspect` instead of ad-hoc `git status`,
+  `git diff`, or `git log` shell chains (never run them in parallel while
+  loading this skill).
 - **Explicit Paths Only:** Always pass explicit file paths after `--`. Never
   use `.`, `./`, `-A`, or `--all`.
 - **Conventional Commits:** Subject line must match
