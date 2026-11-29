@@ -1,0 +1,186 @@
+"""Unit tests for three-amigos snapshot_context.py."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = (
+    REPO_ROOT
+    / "plugins"
+    / "atdd-kit"
+    / "skills"
+    / "three-amigos"
+    / "scripts"
+)
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+import snapshot_context  # noqa: E402
+
+
+class SnapshotContextTests(unittest.TestCase):
+    def test_extract_specs_reads_suite_and_test_pairs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            specs_dir = root / "Tests" / "Specs"
+            specs_dir.mkdir(parents=True)
+            (specs_dir / "SampleSpecs.swift").write_text(
+                'import Testing\n\n@Suite("Story 1.1: Sample")\nstruct SampleSpecs {\n'
+                '    @Test("Customer views credit")\n'
+                "    func viewsCredit() async {}\n}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_specs(root)
+
+        joined = "\n".join(lines)
+        self.assertIn("Tests/Specs/SampleSpecs.swift", joined)
+        self.assertIn('@Suite("Story 1.1: Sample")', joined)
+        self.assertIn('`viewsCredit()`: "Customer views credit"', joined)
+
+    def test_extract_dsl_handles_multiline_and_strips_source_location(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dsl_dir = root / "Tests" / "Dsl"
+            dsl_dir.mkdir(parents=True)
+            (dsl_dir / "CustomerDSL.swift").write_text(
+                "public struct CustomerDSL: Sendable {\n"
+                "    public func opensDashboard() -> ScenarioStep {\n"
+                "        ScenarioStep {}\n"
+                "    }\n\n"
+                "    public func assertDisplayedCredit(\n"
+                "        _ expected: String,\n"
+                "        sourceLocation: SourceLocation = #_sourceLocation\n"
+                "    ) -> ScenarioStep {\n"
+                "        ScenarioStep {}\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_dsl_surface(root)
+
+        joined = "\n".join(lines)
+        self.assertIn("`func opensDashboard() -> ScenarioStep`", joined)
+        self.assertIn(
+            "`func assertDisplayedCredit(_ expected: String) -> ScenarioStep`", joined
+        )
+        self.assertNotIn("sourceLocation", joined)
+
+    def test_extract_driver_protocols_lists_methods(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver_dir = root / "Tests" / "Driver"
+            driver_dir.mkdir(parents=True)
+            (driver_dir / "DriverProtocols.swift").write_text(
+                "@MainActor\npublic protocol BankDriver: AnyObject {\n"
+                "    func setupStandardAccounts()\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_driver_protocols(root)
+
+        joined = "\n".join(lines)
+        self.assertIn("`protocol BankDriver`", joined)
+        self.assertIn("`func setupStandardAccounts()`", joined)
+
+    def test_extract_sources_map_ignores_switch_cases_and_private_dtos(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            domain_dir = root / "Sources" / "Domain"
+            adapters_dir = root / "Sources" / "Adapters"
+            ui_dir = root / "Sources" / "UI"
+            for d in (domain_dir, adapters_dir, ui_dir):
+                d.mkdir(parents=True)
+
+            (domain_dir / "MyService.swift").write_text(
+                "nonisolated public enum MyError: Error {\n"
+                "    case unavailable\n"
+                "    public var description: String {\n"
+                "        switch self {\n"
+                "        case .unavailable:\n"
+                '            return "bad {not a brace}"\n'
+                "        }\n"
+                "    }\n"
+                "}\n\n"
+                "public struct MyService: Sendable {\n"
+                "    nonisolated public func run() async throws {}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (adapters_dir / "MyAdapter.swift").write_text(
+                "private struct SecretDTO: Decodable {\n"
+                "    let raw: String\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_sources_map(root)
+
+        joined = "\n".join(lines)
+        self.assertIn("`enum MyError`", joined)
+        self.assertIn("`case unavailable`", joined)
+        self.assertNotIn("case .unavailable", joined)
+        self.assertIn("`struct MyService`", joined)
+        self.assertIn("`func run() async throws`", joined)
+        self.assertNotIn("SecretDTO", joined)
+
+    def test_generic_profile_and_atdd_json_custom_paths_and_docs_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            drive = root / "My Drive" / "ATDD"
+            (repo / ".agents").mkdir(parents=True)
+            (repo / "spec" / "acceptance").mkdir(parents=True)
+            (repo / "spec" / "acceptance" / "login.test.ts").write_text("// test\n", encoding="utf-8")
+            (repo / "src" / "domain").mkdir(parents=True)
+            (repo / "src" / "domain" / "account.ts").write_text("export {}\n", encoding="utf-8")
+            drive.mkdir(parents=True)
+            (drive / "three-amigos-login.md").write_text("# Login Workshop\n", encoding="utf-8")
+
+            (repo / ".agents" / "atdd.json").write_text(
+                json.dumps(
+                    {
+                        "docs_dir": str(drive),
+                        "snapshot_profile": "generic",
+                        "specs_dir": "spec/acceptance",
+                        "sources_dir": "src",
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            snapshot, errors = snapshot_context.build_snapshot(repo)
+            self.assertEqual(errors, [])
+            self.assertIn("spec/acceptance/login.test.ts", snapshot)
+            self.assertIn("src/domain/account.ts", snapshot)
+            self.assertIn("three-amigos-login.md", snapshot)
+            self.assertIn("Login Workshop", snapshot)
+
+    def test_main_no_drive_succeeds_without_drive_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Sources").mkdir()
+            (root / "Tests" / "Specs").mkdir(parents=True)
+            (root / "Tests" / "Dsl").mkdir(parents=True)
+            (root / "Tests" / "Driver").mkdir(parents=True)
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = snapshot_context.main(
+                    ["--repo", str(root), "--profile", "swift-hexagonal", "--no-drive"],
+                    drive_glob="/nonexistent/ATDD",
+                )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(stderr.getvalue(), "")
+        self.assertIn("# Three Amigos Context Snapshot", stdout.getvalue())
+        self.assertNotIn("Existing Drive Workshops", stdout.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

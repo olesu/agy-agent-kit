@@ -1,0 +1,63 @@
+# ATDD & Hexagonal Architecture Rules
+
+Read the active repository's `GEMINI.md` (and `.agents/atdd.json` if present)
+for concrete folder paths, language/concurrency rules, verification commands,
+and external ATDD documentation directories.
+
+## Spec & Gate Integrity (STRICT)
+
+- Never edit or weaken acceptance specs inside the repository's specs folder
+  without explicit user approval.
+- Never edit or weaken lint configs or verification scripts without explicit
+  user approval.
+- Treat failing acceptance specs and lint/verification checks as the contract to
+  fulfill.
+
+## Minimal Implementation (Strict TDD / YAGNI)
+
+- Implement **only** what is strictly required to make the current failing spec
+  compile and pass.
+- Do not anticipate future requirements or create domain entities, services,
+  ports, or adapters until a spec explicitly demands them.
+- If a failing test only requires a DSL type or method declaration, implement
+  only that declaration.
+- Never write production code before a spec or unit test is failing for the
+  right reasons; work on **one failing spec at a time**.
+- **Mutation check when production code didn't change:** If a new spec passes
+  after wiring DSL/driver code without modifying production code, temporarily
+  remove or invert the targeted production logic under test, run the filtered
+  test command to demonstrate the spec fails for the right reason, then restore
+  and re-verify.
+- **Unit tests are mandatory for new/changed logic:** Whenever you add or
+  modify production code in domain, adapter, or UI layers, ensure focused unit
+  tests cover contracts, edge cases, and error paths (especially adapter wire
+  requests, DTO decoding, and boundary errors not asserted directly by specs).
+
+## Hexagonal Layer Discipline
+
+- Keep domain entities, domain services, application/use-case services, and
+  driven ports pure and isolated from UI/presentation frameworks.
+- Keep presentation/UI layers and test drivers thin: they must call a single
+  domain application/use-case service entry point rather than directly depending
+  on driven ports or wiring ports to domain services.
+- Keep infrastructure/adapter wiring at the composition root.
+- Decode only fields used by the adapter/domain in DTOs, and surface clean
+  boundary errors to the UI.
+
+## ATDD Agent Workflow
+
+When implementing features or fixing failing acceptance specs:
+
+1. **Read failing specs** without modifying them and identify the exact compiler
+   error or failed assertion.
+2. **Implement minimal code** across DSL/driver, domain, and adapters as
+   demanded by the spec, plus focused unit tests for any changed production
+   logic.
+3. **Run the repository's verification command** (from `GEMINI.md`) once green.
+4. **Refactor on every red-to-green transition:** Once green, invoke the
+   `refactorer` subagent following the `refactor` skill on the changed files,
+   then re-run the verification command.
+5. **Mandatory review gate (every time):** Before stopping for human review,
+   invoke a read-only `code-reviewer` subagent against `GEMINI.md`. Whenever
+   acceptance specs, DSL, or driver files changed, also invoke a read-only
+   `atdd-reviewer` subagent following the `atdd-review` skill.

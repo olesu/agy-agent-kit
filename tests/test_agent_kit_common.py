@@ -1,0 +1,131 @@
+"""Unit tests for lib/agent_kit_common.py."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "lib"))
+
+import agent_kit_common as common  # noqa: E402
+
+
+class AgentKitCommonTests(unittest.TestCase):
+    def test_bootstrap_lib_path_resolves_repo_root(self) -> None:
+        fake_script = REPO_ROOT / "skills" / "git-commit" / "scripts" / "git_commit.py"
+        found_root = common.bootstrap_lib_path(str(fake_script))
+        self.assertEqual(found_root, REPO_ROOT)
+
+    def test_resolve_git_binary_prefers_executable_homebrew_git(self) -> None:
+        self.assertEqual(
+            common.resolve_git_binary(Path("/tmp/nonexistent-hb-git")), "git"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            hb_git = Path(tmp) / "git"
+            hb_git.write_text("#!/bin/sh\n", encoding="utf-8")
+            hb_git.chmod(0o644)
+            self.assertEqual(common.resolve_git_binary(hb_git), "git")
+            hb_git.chmod(0o755)
+            self.assertEqual(common.resolve_git_binary(hb_git), str(hb_git))
+
+    def test_to_file_uri_encodes_spaces_and_at_sign(self) -> None:
+        path = Path(
+            "/Users/example/GoogleDrive-ole@example.com/My Drive/atdd-todo.md"
+        )
+        self.assertEqual(
+            common.to_file_uri(path),
+            "file:///Users/example/GoogleDrive-ole%40example.com/My%20Drive/atdd-todo.md",
+        )
+
+    def test_load_repo_config_missing_valid_and_invalid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self.assertEqual(common.load_repo_config(repo), {})
+
+            cfg_file = repo / ".agents" / "atdd.json"
+            cfg_file.parent.mkdir(parents=True)
+            cfg_file.write_text(json.dumps({"docs_dir": "/tmp/atdd"}), encoding="utf-8")
+            self.assertEqual(common.load_repo_config(repo), {"docs_dir": "/tmp/atdd"})
+
+            cfg_file.write_text("{bad json", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                common.load_repo_config(repo)
+
+            cfg_file.write_text("[]", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                common.load_repo_config(repo)
+
+    def test_resolve_drive_folders_precedence_and_git_email_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cli_dir = root / "cli"
+            env_dir = root / "env"
+            cfg_dir = root / "cfg"
+            glob_dir = root / "glob"
+            for d in (cli_dir, env_dir, cfg_dir, glob_dir):
+                d.mkdir()
+
+            repo = root / "repo"
+            (repo / ".agents").mkdir(parents=True)
+            (repo / ".agents" / "atdd.json").write_text(
+                json.dumps({"docs_dir": str(cfg_dir)}), encoding="utf-8"
+            )
+
+            # 1. --drive-dir wins
+            self.assertEqual(
+                common.resolve_drive_folders(
+                    str(glob_dir),
+                    drive_dir=cli_dir,
+                    repo_root=repo,
+                    env={"ATDD_DRIVE_DIR": str(env_dir)},
+                ),
+                [cli_dir],
+            )
+            # 2. ATDD_DRIVE_DIR wins over repo config
+            self.assertEqual(
+                common.resolve_drive_folders(
+                    str(glob_dir),
+                    repo_root=repo,
+                    env={"ATDD_DRIVE_DIR": str(env_dir)},
+                ),
+                [env_dir],
+            )
+            # 3. .agents/atdd.json docs_dir wins over default glob
+            self.assertEqual(
+                common.resolve_drive_folders(
+                    str(glob_dir), repo_root=repo, env={}
+                ),
+                [cfg_dir],
+            )
+
+            # 4. Fallback to default glob with git user.email when glob returns empty
+            drive_email_dir = (
+                root / "GoogleDrive-user@example.com" / "My Drive" / "ATDD"
+            )
+            drive_email_dir.mkdir(parents=True)
+            drive_glob = str(root / "GoogleDrive-*" / "My Drive" / "ATDD")
+            calls: list[list[str]] = []
+
+            def fake_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
+                calls.append(args)
+                return (0, "user@example.com", "")
+
+            folders = common.resolve_drive_folders(
+                drive_glob,
+                repo_root=root,
+                repo_config={},
+                git_runner=fake_git,
+                env={},
+                glob_fn=lambda _: [],
+            )
+            self.assertEqual(calls, [["config", "user.email"]])
+            self.assertEqual(folders, [drive_email_dir])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,61 @@
+---
+name: git-commit
+description: >-
+  Inspects working tree changes and creates clean, scoped Conventional Commits
+  using a helper script with path and message guardrails. Use when the user
+  asks to commit changes in any repository.
+---
+
+# Git Commit Workflow
+
+Use `~/.gemini/shared/skills/git-commit/scripts/git_commit.py` to inspect
+changes and create scoped Conventional Commits without ad-hoc `git` shell
+chains.
+
+## Guardrails
+
+- **Explicit Paths Only:** Always pass explicit file paths after `--`. Never
+  use `.`, `./`, `-A`, or `--all`.
+- **Conventional Commits:** Subject line must match
+  `<type>[ (scope) ][!]: <description>` (`feat`, `fix`, `refactor`, `test`,
+  `chore`, `docs`, `style`, `perf`, `build`, `ci`) and stay `<= 100` chars.
+- **Blocked Files:** Never stage `__pycache__/`, `.DS_Store`, `*.pyc`, `*.pyo`,
+  or any repo-configured patterns in `.agents/atdd.json` (`blocked_commit_globs`)
+  or `--block-glob`.
+- **Safe History:** Never run `--amend`, `--no-verify`, or `git push` unless
+  explicitly requested by the user.
+
+## Steps
+
+1. **Inspect status, diff summary, and recent commits:**
+   - Run inside the sandbox first:
+
+   ```sh
+   /opt/homebrew/bin/python3 \
+     ~/.gemini/shared/skills/git-commit/scripts/git_commit.py --inspect
+   ```
+
+   - Retry with `BypassSandbox: true` if reading `~/.gemini/shared/` or running
+     `git` (`/var/db/xcode_select_link`) is blocked inside the sandbox.
+
+2. **Prepare commit scope and message:**
+   - Review the modified and untracked files from `--inspect` and select only
+     the explicit paths belonging to the commit.
+   - Draft a concise Conventional Commit subject matching recent history.
+
+3. **Stage and commit:**
+   - Run with `BypassSandbox: true` (writing `.git/index.lock` is blocked
+     inside the terminal sandbox):
+
+   ```sh
+   /opt/homebrew/bin/python3 \
+     ~/.gemini/shared/skills/git-commit/scripts/git_commit.py \
+     -m "<subject>" -- <file1> <file2>
+   ```
+
+   - Add `--body "<body text>"` when extra context is helpful, or `--dry-run`
+     to preview commands without modifying git state.
+
+4. **Verify and report:**
+   - Confirm the post-commit `git status -s` and `git log -1 --stat` output,
+     and report the commit hash, message, and any remaining uncommitted files.
