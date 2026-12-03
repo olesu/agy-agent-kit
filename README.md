@@ -33,7 +33,8 @@ agent-kit/
 
 ## Installation & Verification
 
-Install into `~/.gemini/config/` (never modifies `~/.gemini/config/config.json`):
+Sync everything into `~/.gemini/config/` with one command (never modifies
+`~/.gemini/config/config.json`):
 
 ```sh
 python3 -B install.py --dry-run
@@ -41,9 +42,11 @@ python3 -B install.py
 python3 -B install.py --status
 ```
 
-Use `--mode copy` if you prefer copied files over symlinks (`install.py`
-vendors `lib/agent_kit_common.py` for standalone skills and tracks managed
-copies via `.agent-kit-managed` and `.agent-kit-manifest.json`).
+Copy mode is the default: `install.py` installs/updates `plugins/*` via
+`agy plugin install` and syncs global `skills/` and `agents/` as managed copies
+(vendoring `lib/agent_kit_common.py` for standalone skills and tracking copies
+via `.agent-kit-managed` and `.agent-kit-manifest.json`). Pass `--mode symlink`
+if you prefer live symlinks instead of copies.
 
 To uninstall cleanly later:
 
@@ -60,20 +63,15 @@ python3 -B scripts/verify.py
 ## Antigravity Plugin & Sandbox Setup
 
 - **ATDD Plugin (`plugins/atdd-kit`):** Self-contained for both `install.py` and
-  `agy plugin install`. Its bundled stdio MCP server (`mcp_config.json` ->
-  `scripts/atdd_mcp_server.py`) runs `snapshot_context`, `save_workshop_doc`,
+  standalone `agy plugin install`. Its bundled stdio MCP server (`mcp_config.json`
+  -> `scripts/atdd_mcp_server.py`) runs `snapshot_context`, `save_workshop_doc`,
   and `collect_atdd_status` outside the terminal sandbox with `-B` and
-  `PYTHONDONTWRITEBYTECODE=1` so `${PLUGIN_ROOT}` stays clean and read-only:
-
-  ```sh
-  agy plugin validate --strict ./plugins/atdd-kit
-  agy plugin install ./plugins/atdd-kit
-  ```
+  `PYTHONDONTWRITEBYTECODE=1` so `${PLUGIN_ROOT}` stays clean and read-only.
 
 - **Standalone `git-commit` Skill (`skills/git-commit`):** Because terminal
-  commands are sandboxed to the active workspace, install with `--mode copy`
-  (so paths stay inside `~/.gemini/config/skills/git-commit` instead of
-  resolving symlinks outside it) and add these global rules in `/permissions`
+  commands are sandboxed to the active workspace, default copy mode keeps paths
+  inside `~/.gemini/config/skills/git-commit` instead of resolving symlinks
+  outside it. Add these global rules in `/permissions`
   (`~/.gemini/antigravity-cli/settings.json`):
 
   ```text

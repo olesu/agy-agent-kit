@@ -10,7 +10,9 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
+from typing import Any, Protocol
 import unittest
 
 
@@ -19,6 +21,95 @@ MARKER_FILENAME = ".agent-kit-managed"
 MANIFEST_FILENAME = ".agent-kit-manifest.json"
 IGNORED_NAMES = {"__pycache__", ".DS_Store"}
 IGNORED_SUFFIXES = (".pyc", ".pyo")
+_UNSET: Any = object()
+
+
+class PluginCli(Protocol):
+    """Plugin CLI abstraction for listing, installing, and uninstalling plugins."""
+
+    def list_installed(self) -> set[str] | None: ...
+
+    def install(
+        self, source: Path, name: str, *, already_installed: bool
+    ) -> tuple[int, str]: ...
+
+    def uninstall(self, name: str) -> tuple[int, str]: ...
+
+
+class AgyPluginCli:
+    """Delegates plugin installation and removal to the `agy plugin` CLI."""
+
+    def __init__(self, binary: str = "agy") -> None:
+        self.binary = binary
+
+    def _run(self, args: list[str]) -> tuple[int, str, str]:
+        proc = subprocess.run(
+            [self.binary, *args],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
+
+    def list_installed(self) -> set[str] | None:
+        code, stdout, _ = self._run(["plugin", "list", "--json"])
+        if code != 0 or not stdout:
+            return None
+        try:
+            data = json.loads(stdout)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(data, list):
+            return None
+
+        installed: set[str] = set()
+        for entry in data:
+            if not isinstance(entry, dict):
+                continue
+            path_val = entry.get("path")
+            if isinstance(path_val, str) and path_val:
+                installed.add(Path(path_val).name)
+            name_val = entry.get("name")
+            if isinstance(name_val, str) and name_val:
+                installed.add(name_val)
+        return installed
+
+    def install(
+        self, source: Path, name: str, *, already_installed: bool
+    ) -> tuple[int, str]:
+        code, out, err = self._run(["plugin", "install", str(source)])
+        if code == 0:
+            return 0, out or err
+        if already_installed:
+            u_code, u_out, u_err = self._run(["plugin", "uninstall", name])
+            if u_code != 0:
+                detail = "\n".join(p for p in (err, out, u_err, u_out) if p)
+                return u_code, detail
+            code2, out2, err2 = self._run(["plugin", "install", str(source)])
+            return code2, "\n".join(p for p in (err2, out2) if p)
+        return code, "\n".join(p for p in (err, out) if p)
+
+    def uninstall(self, name: str) -> tuple[int, str]:
+        code, out, err = self._run(["plugin", "uninstall", name])
+        return code, "\n".join(p for p in (err, out) if p)
+
+
+def _default_plugin_cli(gemini_dir: Path) -> PluginCli | None:
+    try:
+        is_default_home = gemini_dir.resolve() == (Path.home() / ".gemini").resolve()
+    except OSError:
+        return None
+    if is_default_home:
+        binary = shutil.which("agy")
+        if binary:
+            return AgyPluginCli(binary)
+    return None
+
+
+def _resolve_plugin_cli(gemini_dir: Path, plugin_cli: Any) -> PluginCli | None:
+    if plugin_cli is _UNSET:
+        return _default_plugin_cli(gemini_dir)
+    return plugin_cli
 
 
 @dataclass(frozen=True)
@@ -227,13 +318,30 @@ def _is_managed_copy_agent(
     return None
 
 
+def _make_agy_installed_lookup(plugin_cli: PluginCli | None):
+    cached: dict[str, set[str] | None] = {}
+
+    def _lookup() -> set[str] | None:
+        if plugin_cli is None:
+            return None
+        if "value" not in cached:
+            cached["value"] = plugin_cli.list_installed()
+        return cached["value"]
+
+    return _lookup
+
+
 def check_status(
     repo_root: Path = REPO_ROOT,
     gemini_dir: Path = Path.home() / ".gemini",
+    *,
+    plugin_cli: Any = _UNSET,
 ) -> tuple[bool, list[str], list[str]]:
-    """Inspect current symlink or managed copy state without modifying files."""
+    """Inspect current symlink, managed copy, or agy plugin state without modifying files."""
     targets = discover_targets(repo_root, gemini_dir)
     manifest = _read_manifest(gemini_dir)
+    active_cli = _resolve_plugin_cli(gemini_dir, plugin_cli)
+    get_agy_installed = _make_agy_installed_lookup(active_cli)
     lines: list[str] = []
     errors: list[str] = []
     synced = True
@@ -252,8 +360,33 @@ def check_status(
         elif target.is_dir and dest.is_dir():
             marker = _read_marker(dest)
             if marker is None:
-                synced = False
-                lines.append(f"[conflict] {target.kind}: {dest} exists (unmanaged directory)")
+                if target.kind == "plugin" and active_cli is not None:
+                    installed = get_agy_installed()
+                    if installed is None:
+                        synced = False
+                        errors.append(
+                            f"Failed to query installed plugins via agy CLI for {dest}"
+                        )
+                        lines.append(
+                            f"[conflict] {target.kind}: {dest} exists (unable to verify agy status)"
+                        )
+                    elif dest.name in installed:
+                        expected_digest = _compute_dir_digest(
+                            target.source, _common_lib_for_target(repo_root, target)
+                        )
+                        if _compute_dir_digest(dest, None) == expected_digest:
+                            lines.append(f"[ok]       {target.kind} (agy): {dest}")
+                        else:
+                            synced = False
+                            lines.append(f"[outdated] {target.kind} (agy): {dest}")
+                    else:
+                        synced = False
+                        lines.append(
+                            f"[conflict] {target.kind}: {dest} exists (unmanaged directory)"
+                        )
+                else:
+                    synced = False
+                    lines.append(f"[conflict] {target.kind}: {dest} exists (unmanaged directory)")
             else:
                 expected_digest = _compute_dir_digest(
                     target.source, _common_lib_for_target(repo_root, target)
@@ -286,13 +419,104 @@ def check_status(
     return synced, lines, errors
 
 
+def _install_plugin_via_cli(
+    target: InstallTarget,
+    repo_root: Path,
+    plugin_cli: PluginCli,
+    get_agy_installed: Any,
+    *,
+    dry_run: bool,
+    force: bool,
+    prefix: str,
+    lines: list[str],
+    errors: list[str],
+) -> None:
+    dest = target.destination
+    expected_digest = _compute_dir_digest(
+        target.source, _common_lib_for_target(repo_root, target)
+    )
+
+    if dest.is_symlink():
+        actual = _resolved_symlink_target(dest)
+        if actual != target.source and not force:
+            errors.append(
+                f"Conflicting symlink at {dest} -> {actual} (pass --force to replace)"
+            )
+            return
+        lines.append(f"{prefix}[install]    {target.kind} (agy): {dest}")
+        if not dry_run:
+            dest.unlink()
+            code, detail = plugin_cli.install(
+                target.source, dest.name, already_installed=False
+            )
+            if code != 0:
+                errors.append(
+                    f"agy plugin install failed for {target.source}: {detail or code}"
+                )
+        return
+
+    if dest.is_dir():
+        if _is_managed_copy_dir(dest, repo_root):
+            lines.append(f"{prefix}[update]     {target.kind} (agy): {dest}")
+            if not dry_run:
+                shutil.rmtree(dest)
+                code, detail = plugin_cli.install(
+                    target.source, dest.name, already_installed=False
+                )
+                if code != 0:
+                    errors.append(
+                        f"agy plugin install failed for {target.source}: {detail or code}"
+                    )
+            return
+
+        installed = get_agy_installed()
+        if installed is None:
+            errors.append(f"Failed to query installed plugins via agy CLI for {dest}")
+            return
+        if dest.name not in installed:
+            errors.append(
+                f"Cannot overwrite unmanaged directory at {dest}; remove or move it manually."
+            )
+            return
+        if _compute_dir_digest(dest, None) == expected_digest:
+            lines.append(f"[up to date] {target.kind} (agy): {dest}")
+            return
+        lines.append(f"{prefix}[update]     {target.kind} (agy): {dest}")
+        if not dry_run:
+            code, detail = plugin_cli.install(
+                target.source, dest.name, already_installed=True
+            )
+            if code != 0:
+                errors.append(
+                    f"agy plugin install failed for {target.source}: {detail or code}"
+                )
+        return
+
+    if dest.exists():
+        errors.append(
+            f"Cannot overwrite unmanaged file at {dest}; remove or move it manually."
+        )
+        return
+
+    lines.append(f"{prefix}[install]    {target.kind} (agy): {dest}")
+    if not dry_run:
+        code, detail = plugin_cli.install(
+            target.source, dest.name, already_installed=False
+        )
+        if code != 0:
+            errors.append(
+                f"agy plugin install failed for {target.source}: {detail or code}"
+            )
+
+
 def install_targets(
     repo_root: Path = REPO_ROOT,
     gemini_dir: Path = Path.home() / ".gemini",
     *,
-    mode: str = "symlink",
+    mode: str = "copy",
     dry_run: bool = False,
     force: bool = False,
+    plugin_cli: Any = _UNSET,
 ) -> tuple[int, list[str], list[str]]:
     """Install skills, agents, and plugins into <gemini_dir>/config/."""
     if mode not in ("symlink", "copy"):
@@ -300,6 +524,8 @@ def install_targets(
 
     targets = discover_targets(repo_root, gemini_dir)
     manifest = _read_manifest(gemini_dir)
+    active_cli = _resolve_plugin_cli(gemini_dir, plugin_cli)
+    get_agy_installed = _make_agy_installed_lookup(active_cli)
     manifest_changed = False
     lines: list[str] = []
     errors: list[str] = []
@@ -348,6 +574,20 @@ def install_targets(
             continue
 
         # mode == "copy"
+        if target.kind == "plugin" and active_cli is not None:
+            _install_plugin_via_cli(
+                target,
+                repo_root,
+                active_cli,
+                get_agy_installed,
+                dry_run=dry_run,
+                force=force,
+                prefix=prefix,
+                lines=lines,
+                errors=errors,
+            )
+            continue
+
         if target.is_dir:
             digest = _compute_dir_digest(
                 target.source, _common_lib_for_target(repo_root, target)
@@ -446,10 +686,13 @@ def uninstall_targets(
     gemini_dir: Path = Path.home() / ".gemini",
     *,
     dry_run: bool = False,
+    plugin_cli: Any = _UNSET,
 ) -> tuple[int, list[str], list[str]]:
-    """Remove only symlinks or managed copies originating from repo_root."""
+    """Remove symlinks, managed copies, or agy-installed plugins originating from repo_root."""
     targets = discover_targets(repo_root, gemini_dir)
     manifest = _read_manifest(gemini_dir)
+    active_cli = _resolve_plugin_cli(gemini_dir, plugin_cli)
+    get_agy_installed = _make_agy_installed_lookup(active_cli)
     manifest_changed = False
     lines: list[str] = []
     errors: list[str] = []
@@ -472,6 +715,29 @@ def uninstall_targets(
                 lines.append(f"{prefix}[remove]     {target.kind}: {dest}")
                 if not dry_run:
                     shutil.rmtree(dest)
+            elif (
+                target.kind == "plugin"
+                and _read_marker(dest) is None
+                and active_cli is not None
+            ):
+                installed = get_agy_installed()
+                if installed is None:
+                    errors.append(
+                        f"Failed to query installed plugins via agy CLI for {dest}"
+                    )
+                    lines.append(
+                        f"[skip]       {target.kind}: {dest} (unable to verify agy status)"
+                    )
+                elif dest.name in installed:
+                    lines.append(f"{prefix}[uninstall]  {target.kind} (agy): {dest}")
+                    if not dry_run:
+                        code, detail = active_cli.uninstall(dest.name)
+                        if code != 0:
+                            errors.append(
+                                f"agy plugin uninstall failed for {dest.name}: {detail or code}"
+                            )
+                else:
+                    lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
             else:
                 lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
         elif not target.is_dir and dest.is_file():
@@ -493,7 +759,7 @@ def uninstall_targets(
     if manifest_changed and not dry_run:
         _write_manifest(gemini_dir, manifest)
 
-    return 0, lines, errors
+    return (1 if errors else 0), lines, errors
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -520,8 +786,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         choices=("symlink", "copy"),
-        default="symlink",
-        help="Install mode: symlink (default) or copy.",
+        default="copy",
+        help="Install mode: copy (default) or symlink.",
     )
     parser.add_argument(
         "--gemini-dir",

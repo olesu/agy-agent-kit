@@ -19,8 +19,8 @@ terminal sandbox prompts:
 
 ## Installation & Project Pairing
 
-Validate and install directly via Antigravity CLI (or use `install.py` in the
-repository root):
+Sync the whole kit via `python3 -B install.py` from the repository root (which
+delegates plugins to `agy plugin install`), or validate and install standalone:
 
 ```sh
 agy plugin validate --strict ./plugins/atdd-kit

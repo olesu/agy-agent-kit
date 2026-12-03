@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -232,6 +233,167 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(code2, 0)
             self.assertTrue(any("[update]     plugin" in line for line in lines2))
             self.assertEqual(plugin_lib_dest.read_text(encoding="utf-8"), "BUNDLED = 2\n")
+
+    def test_plugin_cli_delegation_lifecycle_and_default_mode(self) -> None:
+        self.assertEqual(install.parse_args([]).mode, "copy")
+        self.assertEqual(install.parse_args(["--mode", "symlink"]).mode, "symlink")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            plugins_dest = gemini / "config" / "plugins"
+            plugin_dest = plugins_dest / "atdd-kit"
+            plugin_src = repo / "plugins" / "atdd-kit"
+            (plugin_src / "lib").mkdir(parents=True)
+            (plugin_src / "lib" / "agent_kit_common.py").write_text(
+                "VALUE = 1\n", encoding="utf-8"
+            )
+
+            class FakePluginCli:
+                def __init__(self) -> None:
+                    self.installed: set[str] = set()
+                    self.calls: list[tuple[str, str, bool]] = []
+                    self.fail_uninstall = False
+
+                def list_installed(self) -> set[str] | None:
+                    return set(self.installed)
+
+                def install(
+                    self, source: Path, name: str, *, already_installed: bool
+                ) -> tuple[int, str]:
+                    self.calls.append(("install", name, already_installed))
+                    target = plugins_dest / name
+                    if target.exists():
+                        shutil.rmtree(target)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(source, target)
+                    self.installed.add(name)
+                    return 0, "ok"
+
+                def uninstall(self, name: str) -> tuple[int, str]:
+                    self.calls.append(("uninstall", name, False))
+                    if self.fail_uninstall:
+                        return 1, "boom"
+                    self.installed.discard(name)
+                    target = plugins_dest / name
+                    if target.exists():
+                        shutil.rmtree(target)
+                    return 0, "removed"
+
+            fake_cli = FakePluginCli()
+
+            # Dry run reports planned install without calling plugin_cli.install
+            dry_code, dry_lines, dry_errors = install.install_targets(
+                repo, gemini, dry_run=True, plugin_cli=fake_cli
+            )
+            self.assertEqual(dry_code, 0)
+            self.assertEqual(dry_errors, [])
+            self.assertTrue(any("[dry-run] [install]    plugin (agy)" in line for line in dry_lines))
+            self.assertEqual(fake_cli.calls, [])
+
+            # Fresh install via default copy mode + PluginCli
+            code, lines, errors = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[install]    plugin (agy)" in line for line in lines))
+            self.assertEqual(fake_cli.calls, [("install", "atdd-kit", False)])
+
+            synced, status_lines, status_errors = install.check_status(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertTrue(synced)
+            self.assertEqual(status_errors, [])
+            self.assertTrue(any("[ok]       plugin (agy)" in line for line in status_lines))
+
+            # Idempotent re-run
+            fake_cli.calls.clear()
+            code2, lines2, _ = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(code2, 0)
+            self.assertTrue(any("[up to date] plugin (agy)" in line for line in lines2))
+            self.assertEqual(fake_cli.calls, [])
+
+            # Edit plugin source -> status reports [outdated], dry-run skips call, install updates
+            (plugin_src / "README.md").write_text("# Updated\n", encoding="utf-8")
+            synced2, status_lines2, _ = install.check_status(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertFalse(synced2)
+            self.assertTrue(any("[outdated] plugin (agy)" in line for line in status_lines2))
+
+            dry_upd_code, dry_upd_lines, _ = install.install_targets(
+                repo, gemini, dry_run=True, plugin_cli=fake_cli
+            )
+            self.assertEqual(dry_upd_code, 0)
+            self.assertTrue(any("[dry-run] [update]     plugin (agy)" in line for line in dry_upd_lines))
+            self.assertEqual(fake_cli.calls, [])
+
+            code3, lines3, _ = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(code3, 0)
+            self.assertTrue(any("[update]     plugin (agy)" in line for line in lines3))
+            self.assertEqual(fake_cli.calls, [("install", "atdd-kit", True)])
+
+            synced3, _, _ = install.check_status(repo, gemini, plugin_cli=fake_cli)
+            self.assertTrue(synced3)
+
+            # Uninstall delegates to plugin_cli and surfaces errors cleanly
+            fake_cli.fail_uninstall = True
+            ucode_err, _, uerrors = install.uninstall_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(ucode_err, 1)
+            self.assertTrue(any("boom" in err for err in uerrors))
+
+            fake_cli.fail_uninstall = False
+            ucode, ulines, uerrors2 = install.uninstall_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(ucode, 0)
+            self.assertEqual(uerrors2, [])
+            self.assertTrue(any("[uninstall]  plugin (agy)" in line for line in ulines))
+            self.assertFalse(plugin_dest.exists())
+
+            # Unmanaged dir not in agy list is refused cleanly
+            plugin_dest.mkdir(parents=True)
+            (plugin_dest / "stray.txt").write_text("keep", encoding="utf-8")
+            conflict_code, _, conflict_errors = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(conflict_code, 1)
+            self.assertTrue(any("unmanaged directory" in err for err in conflict_errors))
+            shutil.rmtree(plugin_dest)
+
+            # Migrate repo symlink and managed copy to agy install
+            plugin_dest.symlink_to(plugin_src)
+            fake_cli.calls.clear()
+            mig_sym_code, mig_sym_lines, mig_sym_errors = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(mig_sym_code, 0)
+            self.assertEqual(mig_sym_errors, [])
+            self.assertTrue(any("[install]    plugin (agy)" in line for line in mig_sym_lines))
+            self.assertFalse(plugin_dest.is_symlink())
+            self.assertEqual(fake_cli.calls, [("install", "atdd-kit", False)])
+
+            # Switch to managed copy (without plugin_cli) then migrate to agy
+            fake_cli.uninstall("atdd-kit")
+            install.install_targets(repo, gemini, mode="copy", plugin_cli=None)
+            self.assertTrue((plugin_dest / install.MARKER_FILENAME).is_file())
+            fake_cli.calls.clear()
+            mig_copy_code, mig_copy_lines, mig_copy_errors = install.install_targets(
+                repo, gemini, plugin_cli=fake_cli
+            )
+            self.assertEqual(mig_copy_code, 0)
+            self.assertEqual(mig_copy_errors, [])
+            self.assertTrue(any("[update]     plugin (agy)" in line for line in mig_copy_lines))
+            self.assertFalse((plugin_dest / install.MARKER_FILENAME).exists())
+            self.assertEqual(fake_cli.calls, [("install", "atdd-kit", False)])
 
 
 if __name__ == "__main__":
