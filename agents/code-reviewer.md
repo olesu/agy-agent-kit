@@ -25,9 +25,15 @@ state.
 3. Check for:
    - Architectural boundary violations (e.g., UI frameworks inside domain
      layers, business logic leaking into presentation or test drivers).
-   - Concurrency, error-handling, and boundary hygiene issues.
-   - Duplicated logic, overly complex functions, speculative/YAGNI code, or
-     missing focused unit tests for changed production behavior.
+   - Concurrency, adapter boundary, and security hygiene (wrapped raw boundary
+     errors, safe protocol error handling, minimal DTO decoding, no caching on
+     sensitive auth requests, and redacted secrets in debug descriptions).
+   - Duplicated logic, overly complex functions, or speculative/YAGNI code.
+   - Unit test quality: focused tests for changed production behavior with
+     strong behavioral assertions (correlation, uniqueness, key collaborator
+     arguments, exhaustive error descriptions), boundary/failure coverage
+     (malformed/missing keys, `""`, thrown errors, 4xx/5xx), and DRY
+     parameterized helpers.
    - Unrequested edits to acceptance specs, lint configs, or verification gates.
 
 ## Output Format

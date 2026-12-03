@@ -41,8 +41,25 @@ and external ATDD documentation directories.
   domain application/use-case service entry point rather than directly depending
   on driven ports or wiring ports to domain services.
 - Keep infrastructure/adapter wiring at the composition root.
-- Decode only fields used by the adapter/domain in DTOs, and surface clean
-  boundary errors to the UI.
+- **Boundary and security hygiene:**
+  - Wrap raw infrastructure or serialization errors at the adapter boundary,
+    handle protocol error payloads explicitly (preserving safe error codes
+    without leaking secrets), and map cancellation cleanly so UI async loaders
+    ignore cancellation instead of surfacing error states.
+  - Decode only fields used by the adapter or domain in DTOs.
+  - Disable caching on sensitive auth requests and redact secrets in debug
+    descriptions.
+
+## Unit Testing Quality
+
+- **Strong behavioral assertions:** Assert value correlation, uniqueness, and
+  all key collaborator arguments (not just non-emptiness); test error
+  descriptions exhaustively including dynamic context.
+- **Boundary and failure coverage:** Test malformed or missing-key payloads,
+  empty-string inputs (`""`), thrown dependency errors, and both 4xx and 5xx
+  HTTP responses (using parameterized tests where supported).
+- **DRY test helpers:** Group and parameterize test setup helpers instead of
+  duplicating inline stub closures across tests.
 
 ## ATDD Agent Workflow
 

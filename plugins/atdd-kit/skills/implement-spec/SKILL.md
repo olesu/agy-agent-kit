@@ -25,15 +25,20 @@ concrete directory paths, stack rules, and test/verify commands.
 - **Strict Red-Green & Unit Coverage:** Never write production code before a
   spec or test is failing for the right reasons, and work on one failing spec
   at a time. Any new or modified domain, adapter, or UI behavior must have
-  focused unit tests covering contracts, edge cases, and error paths.
+  focused unit tests with strong behavioral assertions (correlation, uniqueness,
+  key collaborator arguments, exhaustive error descriptions), boundary/failure
+  coverage (malformed/missing keys, `""`, thrown dependency errors, 4xx/5xx),
+  and DRY parameterized test helpers.
 - **Mutation Check on Existing Behavior:** If a newly added spec turns green
   after DSL/driver wiring with no production code changes, temporarily remove or
   invert the targeted production guard/logic, run the filtered spec test to
   prove it fails for the right reason, then restore it and re-verify.
-- **Hexagonal Architecture:** Never import UI frameworks into the domain layer.
-  Keep business rules and use-case orchestration in domain services, and ensure
-  UI view models and test drivers call a single domain application service
-  entry point.
+- **Hexagonal Architecture & Boundary Hygiene:** Never import UI frameworks into
+  the domain layer. Keep business rules and use-case orchestration in domain
+  services, ensure UI view models and test drivers call a single domain
+  application service entry point, wrap raw adapter boundary errors, handle
+  protocol error payloads safely, decode only used DTO fields, disable caching
+  on sensitive auth requests, and redact secrets in debug descriptions.
 - **Review Boundary:** Always halt and present changes immediately once the
   verification command and review gate succeed.
 
