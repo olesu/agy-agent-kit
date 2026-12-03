@@ -34,15 +34,16 @@ chains.
 ## Steps
 
 1. **Inspect status, diff summary, and recent commits:**
-   - Run inside the sandbox first:
+   - Run inside the sandbox first (if `~/.gemini/config/skills/git-commit` is
+     permitted via `read_file` and `command` rules, no bypass is needed):
 
    ```sh
-   /opt/homebrew/bin/python3 \
+   python3 -B \
      ~/.gemini/config/skills/git-commit/scripts/git_commit.py --inspect
    ```
 
-   - Retry with `BypassSandbox: true` if reading `~/.gemini/config/` or running
-     `git` (`/var/db/xcode_select_link`) is blocked inside the sandbox.
+   - Retry with `BypassSandbox: true` only if reading `~/.gemini/config/` or
+     running `git` (`/var/db/xcode_select_link`) is blocked inside the sandbox.
 
 2. **Prepare commit scope and message:**
    - Review the modified and untracked files from `--inspect` and select only
@@ -51,10 +52,11 @@ chains.
 
 3. **Stage and commit:**
    - Run with `BypassSandbox: true` (writing `.git/index.lock` is blocked
-     inside the terminal sandbox):
+     inside the terminal sandbox unless permitted by an `unsandboxed(...)`
+     rule — see `README.md` for recommended `/permissions` rules):
 
    ```sh
-   /opt/homebrew/bin/python3 \
+   python3 -B \
      ~/.gemini/config/skills/git-commit/scripts/git_commit.py \
      -m "<subject>" -- <file1> <file2>
    ```

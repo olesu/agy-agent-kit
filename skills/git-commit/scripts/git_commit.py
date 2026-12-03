@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Scoped git inspection and Conventional Commit helper with guardrails."""
 
 from __future__ import annotations
@@ -8,6 +8,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 import re
 import sys
+
+sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 for _parent in _SCRIPT_DIR.parents:

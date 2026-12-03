@@ -203,6 +203,36 @@ class InstallTests(unittest.TestCase):
             )
             self.assertEqual(agent_dest.read_text(encoding="utf-8"), "manual file")
 
+    def test_copy_mode_preserves_self_contained_plugin_lib_and_detects_updates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+
+            bundled_lib = repo / "plugins" / "atdd-kit" / "lib" / "agent_kit_common.py"
+            bundled_lib.parent.mkdir(parents=True)
+            bundled_lib.write_text("BUNDLED = 1\n", encoding="utf-8")
+
+            code, _, errors = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+
+            plugin_lib_dest = (
+                gemini / "config" / "plugins" / "atdd-kit" / "lib" / "agent_kit_common.py"
+            )
+            self.assertEqual(plugin_lib_dest.read_text(encoding="utf-8"), "BUNDLED = 1\n")
+
+            # Updating bundled lib inside the plugin triggers outdated + update
+            bundled_lib.write_text("BUNDLED = 2\n", encoding="utf-8")
+            synced, status_lines, _ = install.check_status(repo, gemini)
+            self.assertFalse(synced)
+            self.assertTrue(any("[outdated] plugin" in line for line in status_lines))
+
+            code2, lines2, _ = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(code2, 0)
+            self.assertTrue(any("[update]     plugin" in line for line in lines2))
+            self.assertEqual(plugin_lib_dest.read_text(encoding="utf-8"), "BUNDLED = 2\n")
+
 
 if __name__ == "__main__":
     unittest.main()

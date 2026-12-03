@@ -1,9 +1,10 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Run unit tests, markdownlint, and strict Antigravity plugin validation."""
 
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -22,14 +23,15 @@ def run_step(label: str, cmd: list[str], cwd: Path = REPO_ROOT) -> int:
 
 def main() -> int:
     """Run all repository verification checks."""
+    markdownlint_bin = shutil.which("markdownlint-cli2") or "/opt/homebrew/bin/markdownlint-cli2"
     steps = [
         (
             "Python unit tests",
-            ["/opt/homebrew/bin/python3", "-m", "unittest", "discover", "-s", "tests", "-v"],
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
         ),
         (
             "Markdown lint",
-            ["/opt/homebrew/bin/markdownlint-cli2", "**/*.md"],
+            [markdownlint_bin, "**/*.md"],
         ),
         (
             "Antigravity plugin validation",

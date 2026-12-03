@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Install, inspect, or uninstall agent-kit into ~/.gemini/config/."""
 
 from __future__ import annotations
@@ -164,6 +164,8 @@ def _write_manifest(gemini_dir: Path, data: dict[str, object]) -> None:
 
 
 def _common_lib_for_target(repo_root: Path, target: InstallTarget) -> Path | None:
+    if (target.source / "lib" / "agent_kit_common.py").is_file():
+        return None
     candidate = repo_root / "lib" / "agent_kit_common.py"
     if target.is_dir and candidate.is_file() and list(target.source.rglob("*.py")):
         return candidate

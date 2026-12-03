@@ -126,6 +126,29 @@ class AgentKitCommonTests(unittest.TestCase):
             self.assertEqual(calls, [["config", "user.email"]])
             self.assertEqual(folders, [drive_email_dir])
 
+    def test_resolve_markdownlint_binary_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bin = Path(tmp) / "markdownlint-cli2"
+            fake_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            fake_bin.chmod(0o755)
+            orig_which = common.shutil.which
+            common.shutil.which = lambda _name: None
+            try:
+                self.assertEqual(
+                    common.resolve_markdownlint_binary(fake_bin), str(fake_bin)
+                )
+                fake_bin.chmod(0o644)
+                self.assertIsNone(common.resolve_markdownlint_binary(fake_bin))
+            finally:
+                common.shutil.which = orig_which
+
+    def test_plugin_common_lib_matches_root_lib(self) -> None:
+        root_lib = (REPO_ROOT / "lib" / "agent_kit_common.py").read_bytes()
+        plugin_lib = (
+            REPO_ROOT / "plugins" / "atdd-kit" / "lib" / "agent_kit_common.py"
+        ).read_bytes()
+        self.assertEqual(root_lib, plugin_lib)
+
 
 if __name__ == "__main__":
     unittest.main()

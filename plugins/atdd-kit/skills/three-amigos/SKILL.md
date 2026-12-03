@@ -40,21 +40,24 @@ writing any acceptance specs or production code.
 Keep the debate short and punchy — **maximum 1 rebuttal round** before
 synthesizing for the Business Amigo:
 
-1. **Snapshot Context:** Run `snapshot_context.py` before invoking `shaper` and
-   `skeptic`:
+1. **Snapshot Context:** Call the `snapshot_context` MCP tool (from `atdd-kit`)
+   with `repo_path` set to the active workspace root before invoking `shaper`
+   and `skeptic` (pass `include_drive: false` only if Drive is unavailable).
+
+   If the MCP server is unavailable, run the CLI fallback inside the sandbox
+   first, retrying with `BypassSandbox: true` only if `~/.gemini/config/` or
+   Drive is blocked:
 
    ```sh
-   /opt/homebrew/bin/python3 \
+   python3 -B \
      ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
    ```
 
-   Try sandboxed first; if reading `~/.gemini/config/` or Google Drive fails,
-   retry that exact single command with `BypassSandbox: true` (or pass
-   `--no-drive` if Drive is unavailable). The script automatically reads
-   `.agents/atdd.json` (`docs_dir`, `snapshot_profile`, `specs_dir`, `dsl_dir`,
-   `driver_dir`, `sources_dir`). Pass the snapshot into `shaper` and `skeptic`
-   prompts so they start with an exact baseline of existing specs, DSL/drivers,
-   source layout, and prior workshops.
+   The tool automatically reads `.agents/atdd.json` (`docs_dir`,
+   `snapshot_profile`, `specs_dir`, `dsl_dir`, `driver_dir`, `sources_dir`).
+   Pass the snapshot into `shaper` and `skeptic` prompts so they start with an
+   exact baseline of existing specs, DSL/drivers, source layout, and prior
+   workshops.
 2. **Intake:** Confirm the user's feature/change idea and goal. Ask a quick
    clarifying question *only* if the core intent is completely missing;
    otherwise start immediately.
@@ -119,22 +122,24 @@ introduces a brand-new rule conflict or architectural shift.
 
 Once all `[Blocker]` decisions are resolved with the Business Amigo, save the
 finalized conclusions to the external ATDD folder (never inside the repository)
-using `save_workshop_doc.py` (piping the markdown via stdin or passing `--input
-<path>`):
+by calling the `save_workshop_doc` MCP tool (from `atdd-kit`) with `repo_path`,
+`slug`, and `content` (plus optional `dry_run` or `overwrite`).
+
+If the MCP server is unavailable, pipe the markdown via stdin to the CLI
+fallback (trying sandboxed first, or `BypassSandbox: true` only if reading
+`~/.gemini/config/` or writing `~/Library/CloudStorage/` is blocked):
 
 ```sh
-/opt/homebrew/bin/python3 \
+python3 -B \
   ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py \
   --slug <feature-slug>
 ```
 
-Try sandboxed first (or `--dry-run` to validate first); retry with
-`BypassSandbox: true` only if reading `~/.gemini/config/` or writing to
-`~/Library/CloudStorage/` is blocked. The script enforces kebab-case
-`three-amigos-<feature-slug>.md` naming, refuses repo writes and unresolved
-`[Blocker]` tags, checks required sections and a Given/When/Then table (plus
-any `required_layers` configured in `.agents/atdd.json`), runs
-`markdownlint-cli2`, and prints a URL-encoded `file://` URI.
+The tool enforces kebab-case `three-amigos-<feature-slug>.md` naming, refuses
+repo writes and unresolved `[Blocker]` tags, checks required sections and a
+Given/When/Then table (plus any `required_layers` configured in
+`.agents/atdd.json`), runs `markdownlint-cli2`, and prints a URL-encoded
+`file://` URI.
 
 Include enough concrete detail for a fresh, empty context to write the
 acceptance specs directly:

@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Read-only collector for external ATDD docs and git working/stash state."""
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ import glob as _glob
 from pathlib import Path
 import sys
 from typing import Any
+
+sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 for _parent in _SCRIPT_DIR.parents:

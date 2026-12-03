@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/python3
+#!/usr/bin/env python3
 """Read-only context snapshotter for Three Amigos specification workshops."""
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import sys
 from typing import Any
+
+sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
 for _parent in _SCRIPT_DIR.parents:

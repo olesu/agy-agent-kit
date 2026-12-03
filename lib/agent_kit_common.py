@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 
 HOMEBREW_GIT = Path("/opt/homebrew/bin/git")
+HOMEBREW_MARKDOWNLINT = Path("/opt/homebrew/bin/markdownlint-cli2")
 DRIVE_ATDD_GLOB = os.path.expanduser(
     "~/Library/CloudStorage/GoogleDrive-*/My Drive/Documents/ATDD"
 )
@@ -147,9 +148,21 @@ def resolve_drive_folders(
     )
 
 
+def resolve_markdownlint_binary(
+    homebrew_bin: Path = HOMEBREW_MARKDOWNLINT,
+) -> str | None:
+    """Resolve markdownlint-cli2 from PATH or Homebrew fallback."""
+    binary = shutil.which("markdownlint-cli2")
+    if binary:
+        return binary
+    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
+        return str(homebrew_bin)
+    return None
+
+
 def run_markdownlint(path: Path) -> tuple[int, str]:
     """Run markdownlint-cli2 on path if installed; return (exit_code, output)."""
-    binary = shutil.which("markdownlint-cli2")
+    binary = resolve_markdownlint_binary()
     if not binary:
         return 0, ""
     proc = subprocess.run(
