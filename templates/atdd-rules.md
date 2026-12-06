@@ -1,6 +1,6 @@
 # ATDD & Hexagonal Architecture Rules
 
-Read the active repository's `GEMINI.md` (and `.agents/atdd.json` if present)
+Read the active repository's `GEMINI.md` (and `.agents/project.json` if present)
 for concrete folder paths, language/concurrency rules, verification commands,
 and external ATDD documentation directories.
 

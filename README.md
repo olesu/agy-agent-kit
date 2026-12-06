@@ -2,7 +2,7 @@
 
 Centralized, version-controlled Antigravity customizations: global skills,
 agents, and plugins paired with concise project-local `GEMINI.md` and
-`.agents/atdd.json` configuration.
+`.agents/project.json` configuration.
 
 ## Repository Layout
 
@@ -20,13 +20,19 @@ agent-kit/
 │   ├── code-reviewer.md        # Global read-only code reviewer
 │   └── refactorer.md           # Global green-to-green refactorer
 ├── plugins/
-│   └── atdd-kit/               # Self-contained ATDD plugin (no global rules)
+│   ├── atdd-kit/               # Self-contained ATDD plugin (no global rules)
+│   │   ├── plugin.json
+│   │   ├── mcp_config.json     # Local stdio MCP server config
+│   │   ├── lib/agent_kit_common.py
+│   │   ├── scripts/atdd_mcp_server.py
+│   │   ├── agents/{shaper,skeptic,atdd-reviewer}.md
+│   │   └── skills/{atdd-review,implement-spec,refactor,three-amigos,whats-next}/
+│   └── project-kit/            # Repo-agnostic workflow plugin (external TODOs)
 │       ├── plugin.json
 │       ├── mcp_config.json     # Local stdio MCP server config
 │       ├── lib/agent_kit_common.py
-│       ├── scripts/atdd_mcp_server.py
-│       ├── agents/{shaper,skeptic,atdd-reviewer}.md
-│       └── skills/{atdd-review,atdd-todo,implement-spec,refactor,three-amigos,whats-next}/
+│       ├── scripts/project_mcp_server.py
+│       └── skills/todo/
 ├── scripts/verify.py           # Unit tests + markdownlint + agy plugin validate
 └── tests/                      # Python unittest suite
 ```
@@ -68,6 +74,13 @@ python3 -B scripts/verify.py
   and `collect_atdd_status` outside the terminal sandbox with `-B` and
   `PYTHONDONTWRITEBYTECODE=1` so `${PLUGIN_ROOT}` stays clean and read-only.
 
+- **Project Plugin (`plugins/project-kit`):** Self-contained for both
+  `install.py` and standalone `agy plugin install`. Its bundled stdio MCP
+  server (`mcp_config.json` -> `scripts/project_mcp_server.py`) runs
+  `read_todo` and `save_todo` outside the terminal sandbox with `-B` and
+  `PYTHONDONTWRITEBYTECODE=1`, resolving `docs_dir` and `todo_file` (default
+  `todo.md`) from `.agents/project.json`.
+
 - **Standalone `git-commit` Skill (`skills/git-commit`):** Because terminal
   commands are sandboxed to the active workspace, default copy mode keeps paths
   inside `~/.gemini/config/skills/git-commit` instead of resolving symlinks
@@ -80,20 +93,21 @@ python3 -B scripts/verify.py
   unsandboxed(python3 -B ~/.gemini/config/skills/git-commit/scripts/git_commit.py *)
   ```
 
-## Configuring an ATDD Project
+## Configuring a Project
 
-1. Add `<repo>/.agents/atdd.json` (all fields optional):
+1. Add `<repo>/.agents/project.json` (all fields optional):
 
    ```json
    {
      "docs_dir": "~/Library/CloudStorage/GoogleDrive-*/My Drive/Documents/ATDD",
+     "todo_file": "todo.md",
      "specs_dir": "Tests/Specs",
      "dsl_dir": "Tests/Dsl",
      "driver_dir": "Tests/Driver",
      "sources_dir": "Sources",
      "required_layers": ["Domain/"],
      "snapshot_profile": "swift-hexagonal",
-     "blocked_commit_globs": ["atdd-todo.md", "three-amigos-*.md"]
+     "blocked_commit_globs": ["*-todo.md", "three-amigos-*.md"]
    }
    ```
 

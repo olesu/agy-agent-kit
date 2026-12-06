@@ -105,14 +105,14 @@ class SaveWorkshopDocTests(unittest.TestCase):
                     repo_root=repo,
                 )
 
-    def test_save_workshop_doc_reads_atdd_json_docs_dir_and_required_layers(self) -> None:
+    def test_save_workshop_doc_reads_project_json_docs_dir_and_required_layers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
             drive = root / "My Drive" / "ATDD"
             (repo / ".agents").mkdir(parents=True)
             drive.mkdir(parents=True)
-            (repo / ".agents" / "atdd.json").write_text(
+            (repo / ".agents" / "project.json").write_text(
                 json.dumps(
                     {
                         "docs_dir": str(drive),

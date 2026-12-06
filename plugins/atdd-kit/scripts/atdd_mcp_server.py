@@ -54,7 +54,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "enum": list(snapshot_context.VALID_PROFILES),
                     "description": (
-                        "Optional snapshot profile overriding .agents/atdd.json "
+                        "Optional snapshot profile overriding .agents/project.json "
                         "snapshot_profile."
                     ),
                 },
@@ -105,7 +105,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "items": {"type": "string"},
                     "description": (
                         "Optional architectural layer strings overriding "
-                        ".agents/atdd.json required_layers."
+                        ".agents/project.json required_layers."
                     ),
                 },
                 "overwrite": {
@@ -131,7 +131,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "collect_atdd_status",
         "description": (
-            "Collect external ATDD markdown documents (atdd-todo.md, "
+            "Collect external ATDD markdown documents (TODO checklist, "
             "three-amigos-*.md) and git working tree/stash state."
         ),
         "inputSchema": {

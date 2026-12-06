@@ -24,6 +24,11 @@ def run_step(label: str, cmd: list[str], cwd: Path = REPO_ROOT) -> int:
 def main() -> int:
     """Run all repository verification checks."""
     markdownlint_bin = shutil.which("markdownlint-cli2") or "/opt/homebrew/bin/markdownlint-cli2"
+    plugin_dirs = sorted(
+        entry
+        for entry in (REPO_ROOT / "plugins").iterdir()
+        if entry.is_dir() and (entry / "plugin.json").is_file()
+    )
     steps = [
         (
             "Python unit tests",
@@ -33,9 +38,12 @@ def main() -> int:
             "Markdown lint",
             [markdownlint_bin, "**/*.md"],
         ),
-        (
-            "Antigravity plugin validation",
-            ["agy", "plugin", "validate", "--strict", "plugins/atdd-kit"],
+        *(
+            (
+                f"Antigravity plugin validation ({plugin_dir.name})",
+                ["agy", "plugin", "validate", "--strict", f"plugins/{plugin_dir.name}"],
+            )
+            for plugin_dir in plugin_dirs
         ),
     ]
 

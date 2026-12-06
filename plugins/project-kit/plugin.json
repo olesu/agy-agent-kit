@@ -1,0 +1,11 @@
+{
+  "name": "project-kit",
+  "displayName": "Project Workflow Kit",
+  "version": "0.1.0",
+  "description": "Repo-agnostic project workflow skills and MCP tools for external checklists and project documentation.",
+  "suggestedPrompts": [
+    "Show open items in the project TODO checklist",
+    "Record these follow-ups in the project TODO checklist",
+    "Check off completed items in the project TODO checklist"
+  ]
+}

@@ -29,6 +29,7 @@ agy plugin install ./plugins/atdd-kit
 
 Pair each ATDD repository with:
 
-- `.agents/atdd.json` (local folder paths, profile, docs dir, blocked globs)
+- `.agents/project.json` (local folder paths, profile, docs dir, `todo_file`,
+  blocked globs)
 - `GEMINI.md` (standing ATDD guardrails — see `templates/atdd-rules.md` — plus
   stack/architecture rules and verification commands)

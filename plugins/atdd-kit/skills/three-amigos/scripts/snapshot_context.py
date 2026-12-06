@@ -589,13 +589,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--profile",
         choices=VALID_PROFILES,
         default=None,
-        help="Snapshot profile (overrides .agents/atdd.json snapshot_profile).",
+        help="Snapshot profile (overrides .agents/project.json snapshot_profile).",
     )
     parser.add_argument(
         "--drive-dir",
         type=Path,
         default=None,
-        help="Explicit ATDD docs folder (overrides env, .agents/atdd.json, and default glob).",
+        help="Explicit ATDD docs folder (overrides env, .agents/project.json, and default glob).",
     )
     parser.add_argument(
         "--no-drive",

@@ -1,7 +1,7 @@
 # Swift Hexagonal Architecture Rules
 
 Reference `GEMINI.md` snippet for Swift, SwiftUI, and Swift Testing projects
-paired with `"snapshot_profile": "swift-hexagonal"` in `.agents/atdd.json` (use
+paired with `"snapshot_profile": "swift-hexagonal"` in `.agents/project.json` (use
 alongside `templates/atdd-rules.md`).
 
 ## Stack and Architecture

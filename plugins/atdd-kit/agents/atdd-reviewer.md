@@ -18,7 +18,7 @@ files or modify repository state.
 
 ## Review Process
 
-Read the active repository's `GEMINI.md` (and `.agents/atdd.json` if present)
+Read the active repository's `GEMINI.md` (and `.agents/project.json` if present)
 to locate the acceptance specs, DSL, and driver directories, then evaluate any
 added or modified files across these four axes:
 

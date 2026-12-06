@@ -72,7 +72,7 @@ class GitCommitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             (repo / ".agents").mkdir()
-            (repo / ".agents" / "atdd.json").write_text(
+            (repo / ".agents" / "project.json").write_text(
                 json.dumps({"blocked_commit_globs": ["atdd-todo.md", "notes/*.md"]}),
                 encoding="utf-8",
             )

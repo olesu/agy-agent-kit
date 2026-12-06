@@ -251,7 +251,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--drive-dir",
         type=Path,
         default=None,
-        help="Explicit ATDD docs folder (overrides env, .agents/atdd.json, and default glob).",
+        help="Explicit ATDD docs folder (overrides env, .agents/project.json, and default glob).",
     )
     parser.add_argument(
         "--repo",
@@ -263,7 +263,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--require-layer",
         action="append",
         default=[],
-        help="Required architectural layer string (overrides .agents/atdd.json required_layers).",
+        help="Required architectural layer string (overrides .agents/project.json required_layers).",
     )
     parser.add_argument(
         "--overwrite",

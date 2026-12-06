@@ -10,7 +10,7 @@ description: >-
 
 Use this skill to implement features from acceptance specifications using
 Hexagonal Architecture and strict Acceptance Test-Driven Development (ATDD).
-Read the repository's `GEMINI.md` (and `.agents/atdd.json` if present) for
+Read the repository's `GEMINI.md` (and `.agents/project.json` if present) for
 concrete directory paths, stack rules, and test/verify commands.
 
 ## Constraints & Guardrails

@@ -108,7 +108,7 @@ class AtddMcpServerTests(unittest.TestCase):
                 '@Suite("Credit")\nstruct CreditSpecs {}\n', encoding="utf-8"
             )
             (repo / ".agents").mkdir(parents=True)
-            (repo / ".agents" / "atdd.json").write_text(
+            (repo / ".agents" / "project.json").write_text(
                 json.dumps({"docs_dir": str(drive), "required_layers": ["Domain/"]}),
                 encoding="utf-8",
             )

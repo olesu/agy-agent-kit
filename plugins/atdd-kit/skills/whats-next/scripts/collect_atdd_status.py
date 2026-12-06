@@ -26,6 +26,7 @@ from agent_kit_common import (  # noqa: E402
     GlobFn,
     load_repo_config,
     resolve_drive_folders,
+    resolve_todo_filename,
     run_git,
     to_file_uri,
 )
@@ -45,11 +46,25 @@ def collect_drive_docs(
     errors: list[str] = []
     lines: list[str] = []
 
+    config = repo_config
+    if config is None:
+        try:
+            config = load_repo_config(repo_root)
+        except ValueError as exc:
+            errors.append(str(exc))
+            return lines, errors
+
+    try:
+        todo_filename = resolve_todo_filename(config)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return lines, errors
+
     folders = resolve_drive_folders(
         drive_glob,
         drive_dir=drive_dir,
         repo_root=repo_root,
-        repo_config=repo_config,
+        repo_config=config,
         git_runner=git_runner,
         env=env,
         glob_fn=glob_fn,
@@ -72,6 +87,7 @@ def collect_drive_docs(
         return lines, errors
 
     lines.append("=== GOOGLE DRIVE ATDD MARKDOWN FILES ===")
+    lines.append(f"TODO_FILE: {todo_filename}")
     for md_file in md_files:
         try:
             content = md_file.read_text(encoding="utf-8")
@@ -138,7 +154,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--drive-dir",
         type=Path,
         default=None,
-        help="Explicit ATDD docs folder (overrides env, .agents/atdd.json, and default glob).",
+        help="Explicit ATDD docs folder (overrides env, .agents/project.json, and default glob).",
     )
     parser.add_argument(
         "--repo",

@@ -26,7 +26,7 @@ chains.
   `<type>[ (scope) ][!]: <description>` (`feat`, `fix`, `refactor`, `test`,
   `chore`, `docs`, `style`, `perf`, `build`, `ci`) and stay `<= 100` chars.
 - **Blocked Files:** Never stage `__pycache__/`, `.DS_Store`, `*.pyc`, `*.pyo`,
-  or any repo-configured patterns in `.agents/atdd.json` (`blocked_commit_globs`)
+  or any repo-configured patterns in `.agents/project.json` (`blocked_commit_globs`)
   or `--block-glob`.
 - **Safe History:** Never run `--amend`, `--no-verify`, or `git push` unless
   explicitly requested by the user.

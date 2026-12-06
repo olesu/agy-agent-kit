@@ -14,7 +14,7 @@ writing any acceptance specs or production code.
 - **Workshop-only (no code/spec edits):** Do not edit source files, acceptance
   specs, DSLs, drivers, or unit tests. Only write the finalized workshop
   conclusions document to the external ATDD folder (`docs_dir` in
-  `.agents/atdd.json` or `GEMINI.md`), keeping the repository clean of workshop
+  `.agents/project.json` or `GEMINI.md`), keeping the repository clean of workshop
   docs.
 - **Output:** A synthesized markdown **checklist with concrete examples**
   (tables / Given-When-Then), **architectural placement**, and **open
@@ -53,7 +53,7 @@ synthesizing for the Business Amigo:
      ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
    ```
 
-   The tool automatically reads `.agents/atdd.json` (`docs_dir`,
+   The tool automatically reads `.agents/project.json` (`docs_dir`,
    `snapshot_profile`, `specs_dir`, `dsl_dir`, `driver_dir`, `sources_dir`).
    Pass the snapshot into `shaper` and `skeptic` prompts so they start with an
    exact baseline of existing specs, DSL/drivers, source layout, and prior
@@ -138,7 +138,7 @@ python3 -B \
 The tool enforces kebab-case `three-amigos-<feature-slug>.md` naming, refuses
 repo writes and unresolved `[Blocker]` tags, checks required sections and a
 Given/When/Then table (plus any `required_layers` configured in
-`.agents/atdd.json`), runs `markdownlint-cli2`, and prints a URL-encoded
+`.agents/project.json`), runs `markdownlint-cli2`, and prints a URL-encoded
 `file://` URI.
 
 Include enough concrete detail for a fresh, empty context to write the

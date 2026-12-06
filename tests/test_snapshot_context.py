@@ -129,7 +129,7 @@ class SnapshotContextTests(unittest.TestCase):
         self.assertIn("`func run() async throws`", joined)
         self.assertNotIn("SecretDTO", joined)
 
-    def test_generic_profile_and_atdd_json_custom_paths_and_docs_dir(self) -> None:
+    def test_generic_profile_and_project_json_custom_paths_and_docs_dir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
@@ -142,7 +142,7 @@ class SnapshotContextTests(unittest.TestCase):
             drive.mkdir(parents=True)
             (drive / "three-amigos-login.md").write_text("# Login Workshop\n", encoding="utf-8")
 
-            (repo / ".agents" / "atdd.json").write_text(
+            (repo / ".agents" / "project.json").write_text(
                 json.dumps(
                     {
                         "docs_dir": str(drive),

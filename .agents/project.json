@@ -1,0 +1,5 @@
+{
+  "docs_dir": "~/Library/CloudStorage/GoogleDrive-*/My Drive/Documents/Agent-Kit",
+  "todo_file": "agent-kit-todo.md",
+  "blocked_commit_globs": ["*-todo.md"]
+}

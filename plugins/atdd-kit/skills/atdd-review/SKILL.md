@@ -10,7 +10,7 @@ description: >-
 
 Use this skill via the read-only `atdd-reviewer` subagent whenever acceptance
 spec, DSL, or driver files are added or modified. Check the active repository's
-`GEMINI.md` (and `.agents/atdd.json` if present) for exact directory paths and
+`GEMINI.md` (and `.agents/project.json` if present) for exact directory paths and
 actor/driver names.
 
 ## Review Checklist

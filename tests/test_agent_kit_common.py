@@ -47,7 +47,7 @@ class AgentKitCommonTests(unittest.TestCase):
             repo = Path(tmp)
             self.assertEqual(common.load_repo_config(repo), {})
 
-            cfg_file = repo / ".agents" / "atdd.json"
+            cfg_file = repo / ".agents" / "project.json"
             cfg_file.parent.mkdir(parents=True)
             cfg_file.write_text(json.dumps({"docs_dir": "/tmp/atdd"}), encoding="utf-8")
             self.assertEqual(common.load_repo_config(repo), {"docs_dir": "/tmp/atdd"})
@@ -59,6 +59,26 @@ class AgentKitCommonTests(unittest.TestCase):
             cfg_file.write_text("[]", encoding="utf-8")
             with self.assertRaises(ValueError):
                 common.load_repo_config(repo)
+
+    def test_resolve_todo_filename_defaults_overrides_and_validation(self) -> None:
+        self.assertEqual(common.resolve_todo_filename(None), "todo.md")
+        self.assertEqual(common.resolve_todo_filename({}), "todo.md")
+        self.assertEqual(
+            common.resolve_todo_filename({"todo_file": "agent-kit-todo.md"}),
+            "agent-kit-todo.md",
+        )
+        self.assertEqual(
+            common.resolve_todo_filename(
+                {"todo_file": "agent-kit-todo.md"}, override="custom.md"
+            ),
+            "custom.md",
+        )
+        for bad_cfg in ({"todo_file": ""}, {"todo_file": 123}, {"todo_file": "../a.md"}):
+            with self.assertRaises(ValueError):
+                common.resolve_todo_filename(bad_cfg)
+        for bad in ("", "sub/todo.md", "sub\\todo.md", "..todo.md", ".hidden.md", "todo.txt"):
+            with self.assertRaises(ValueError):
+                common.resolve_todo_filename(override=bad)
 
     def test_resolve_drive_folders_precedence_and_git_email_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -72,7 +92,7 @@ class AgentKitCommonTests(unittest.TestCase):
 
             repo = root / "repo"
             (repo / ".agents").mkdir(parents=True)
-            (repo / ".agents" / "atdd.json").write_text(
+            (repo / ".agents" / "project.json").write_text(
                 json.dumps({"docs_dir": str(cfg_dir)}), encoding="utf-8"
             )
 
@@ -82,25 +102,33 @@ class AgentKitCommonTests(unittest.TestCase):
                     str(glob_dir),
                     drive_dir=cli_dir,
                     repo_root=repo,
-                    env={"ATDD_DRIVE_DIR": str(env_dir)},
+                    env={"PROJECT_DOCS_DIR": str(env_dir)},
                 ),
                 [cli_dir],
             )
-            # 2. ATDD_DRIVE_DIR wins over repo config
+            # 2. PROJECT_DOCS_DIR wins over repo config
             self.assertEqual(
                 common.resolve_drive_folders(
                     str(glob_dir),
                     repo_root=repo,
-                    env={"ATDD_DRIVE_DIR": str(env_dir)},
+                    env={"PROJECT_DOCS_DIR": str(env_dir)},
                 ),
                 [env_dir],
             )
-            # 3. .agents/atdd.json docs_dir wins over default glob
+            # 3. .agents/project.json docs_dir wins over default glob
             self.assertEqual(
                 common.resolve_drive_folders(
                     str(glob_dir), repo_root=repo, env={}
                 ),
                 [cfg_dir],
+            )
+
+            # 3b. drive_glob=None without docs_dir returns empty list
+            self.assertEqual(
+                common.resolve_drive_folders(
+                    None, repo_root=root, repo_config={}, env={}
+                ),
+                [],
             )
 
             # 4. Fallback to default glob with git user.email when glob returns empty
@@ -144,10 +172,10 @@ class AgentKitCommonTests(unittest.TestCase):
 
     def test_plugin_common_lib_matches_root_lib(self) -> None:
         root_lib = (REPO_ROOT / "lib" / "agent_kit_common.py").read_bytes()
-        plugin_lib = (
-            REPO_ROOT / "plugins" / "atdd-kit" / "lib" / "agent_kit_common.py"
-        ).read_bytes()
-        self.assertEqual(root_lib, plugin_lib)
+        plugin_libs = sorted((REPO_ROOT / "plugins").glob("*/lib/agent_kit_common.py"))
+        self.assertGreaterEqual(len(plugin_libs), 2)
+        for plugin_lib in plugin_libs:
+            self.assertEqual(root_lib, plugin_lib.read_bytes(), msg=str(plugin_lib))
 
 
 if __name__ == "__main__":

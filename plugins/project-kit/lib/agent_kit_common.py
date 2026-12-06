@@ -1,0 +1,215 @@
+"""Shared utilities and repo-local configuration helpers for agent-kit."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+import glob
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from typing import Any
+from urllib.parse import quote
+
+
+HOMEBREW_GIT = Path("/opt/homebrew/bin/git")
+HOMEBREW_MARKDOWNLINT = Path("/opt/homebrew/bin/markdownlint-cli2")
+DRIVE_ATDD_GLOB = os.path.expanduser(
+    "~/Library/CloudStorage/GoogleDrive-*/My Drive/Documents/ATDD"
+)
+REPO_CONFIG_RELPATH = Path(".agents/project.json")
+DEFAULT_TODO_FILE = "todo.md"
+
+GitRunner = Callable[[list[str], Path], tuple[int, str, str]]
+GlobFn = Callable[[str], list[str]]
+
+
+def bootstrap_lib_path(script_file: str) -> Path:
+    """Locate `<repo>/lib/agent_kit_common.py` from a script (even via symlink) and add `lib/` to `sys.path`."""
+    resolved = Path(script_file).resolve()
+    for parent in resolved.parents:
+        candidate = parent / "lib" / "agent_kit_common.py"
+        if candidate.is_file():
+            lib_dir = str(candidate.parent)
+            if lib_dir not in sys.path:
+                sys.path.insert(0, lib_dir)
+            return parent
+    raise FileNotFoundError(
+        f"Could not locate lib/agent_kit_common.py from {resolved}"
+    )
+
+
+def resolve_git_binary(homebrew_git: Path = HOMEBREW_GIT) -> str:
+    """Prefer Homebrew git so sandboxed checks avoid xcode-select shims."""
+    if homebrew_git.is_file() and os.access(homebrew_git, os.X_OK):
+        return str(homebrew_git)
+    return "git"
+
+
+def run_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
+    """Run a git command in cwd and return (returncode, stdout, stderr)."""
+    proc = subprocess.run(
+        [resolve_git_binary(), *args],
+        cwd=cwd,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
+
+
+def to_file_uri(path: Path) -> str:
+    """Return a URL-encoded file:// URI for clickable markdown links."""
+    return "file://" + quote(str(path.resolve()), safe="/")
+
+
+def load_repo_config(repo_root: Path) -> dict[str, Any]:
+    """Load `<repo_root>/.agents/project.json` if present; return `{}` if missing."""
+    config_path = repo_root / REPO_CONFIG_RELPATH
+    if not config_path.exists():
+        return {}
+    try:
+        raw = config_path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Invalid repo config at {config_path}: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Repo config at {config_path} must be a JSON object, got {type(data).__name__}"
+        )
+    return data
+
+
+def resolve_todo_filename(
+    repo_config: Mapping[str, Any] | None = None,
+    *,
+    override: str | None = None,
+    default: str = DEFAULT_TODO_FILE,
+) -> str:
+    """Resolve and validate the checklist filename (e.g. 'todo.md' or 'agent-kit-todo.md')."""
+    if override is not None:
+        candidate = override.strip()
+        if not candidate:
+            raise ValueError(
+                "Invalid todo_file '': must be a single .md filename without paths."
+            )
+    elif repo_config is not None and repo_config.get("todo_file") is not None:
+        raw = repo_config.get("todo_file")
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(
+                f"Invalid todo_file {raw!r}: must be a non-empty .md filename."
+            )
+        candidate = raw.strip()
+    else:
+        candidate = default
+
+    if (
+        "/" in candidate
+        or "\\" in candidate
+        or ".." in candidate
+        or candidate.startswith(".")
+        or not candidate.endswith(".md")
+    ):
+        raise ValueError(
+            f"Invalid todo_file '{candidate}': must be a single .md filename without paths."
+        )
+    return candidate
+
+
+def _resolve_glob_or_email(
+    pattern: str,
+    *,
+    repo_root: Path,
+    git_runner: GitRunner,
+    glob_fn: GlobFn,
+) -> list[Path]:
+    expanded = os.path.expanduser(pattern)
+    if "*" not in expanded and "?" not in expanded:
+        candidate = Path(expanded)
+        return [candidate] if candidate.is_dir() else []
+
+    folders = sorted(Path(p) for p in glob_fn(expanded) if Path(p).is_dir())
+    if folders:
+        return folders
+
+    if "*" in expanded:
+        code, email, _ = git_runner(["config", "user.email"], repo_root)
+        clean_email = email.strip()
+        if code == 0 and clean_email:
+            candidate = Path(expanded.replace("*", clean_email, 1))
+            if candidate.is_dir():
+                return [candidate]
+
+    return []
+
+
+def resolve_drive_folders(
+    drive_glob: str | None = DRIVE_ATDD_GLOB,
+    *,
+    drive_dir: Path | None = None,
+    repo_root: Path = Path.cwd(),
+    repo_config: Mapping[str, Any] | None = None,
+    git_runner: GitRunner = run_git,
+    env: Mapping[str, str] | None = None,
+    glob_fn: GlobFn = glob.glob,
+) -> list[Path]:
+    """Resolve external project docs folders: `--drive-dir` > `PROJECT_DOCS_DIR` > `docs_dir` > `drive_glob`."""
+    if drive_dir is not None:
+        expanded = drive_dir.expanduser()
+        return [expanded] if expanded.is_dir() else []
+
+    env_map = env if env is not None else os.environ
+    env_dir = env_map.get("PROJECT_DOCS_DIR", "").strip()
+    if env_dir:
+        expanded = Path(env_dir).expanduser()
+        return [expanded] if expanded.is_dir() else []
+
+    config = repo_config if repo_config is not None else load_repo_config(repo_root)
+    docs_dir = config.get("docs_dir")
+    if isinstance(docs_dir, str) and docs_dir.strip():
+        return _resolve_glob_or_email(
+            docs_dir.strip(),
+            repo_root=repo_root,
+            git_runner=git_runner,
+            glob_fn=glob_fn,
+        )
+
+    if drive_glob is None:
+        return []
+
+    return _resolve_glob_or_email(
+        drive_glob,
+        repo_root=repo_root,
+        git_runner=git_runner,
+        glob_fn=glob_fn,
+    )
+
+
+def resolve_markdownlint_binary(
+    homebrew_bin: Path = HOMEBREW_MARKDOWNLINT,
+) -> str | None:
+    """Resolve markdownlint-cli2 from PATH or Homebrew fallback."""
+    binary = shutil.which("markdownlint-cli2")
+    if binary:
+        return binary
+    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
+        return str(homebrew_bin)
+    return None
+
+
+def run_markdownlint(path: Path) -> tuple[int, str]:
+    """Run markdownlint-cli2 on path if installed; return (exit_code, output)."""
+    binary = resolve_markdownlint_binary()
+    if not binary:
+        return 0, ""
+    proc = subprocess.run(
+        [binary, str(path)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    combined = "\n".join(p for p in (proc.stdout.strip(), proc.stderr.strip()) if p)
+    return proc.returncode, combined

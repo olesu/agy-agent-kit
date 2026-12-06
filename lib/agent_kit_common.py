@@ -19,7 +19,8 @@ HOMEBREW_MARKDOWNLINT = Path("/opt/homebrew/bin/markdownlint-cli2")
 DRIVE_ATDD_GLOB = os.path.expanduser(
     "~/Library/CloudStorage/GoogleDrive-*/My Drive/Documents/ATDD"
 )
-REPO_CONFIG_RELPATH = Path(".agents/atdd.json")
+REPO_CONFIG_RELPATH = Path(".agents/project.json")
+DEFAULT_TODO_FILE = "todo.md"
 
 GitRunner = Callable[[list[str], Path], tuple[int, str, str]]
 GlobFn = Callable[[str], list[str]]
@@ -65,7 +66,7 @@ def to_file_uri(path: Path) -> str:
 
 
 def load_repo_config(repo_root: Path) -> dict[str, Any]:
-    """Load `<repo_root>/.agents/atdd.json` if present; return `{}` if missing."""
+    """Load `<repo_root>/.agents/project.json` if present; return `{}` if missing."""
     config_path = repo_root / REPO_CONFIG_RELPATH
     if not config_path.exists():
         return {}
@@ -80,6 +81,42 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
             f"Repo config at {config_path} must be a JSON object, got {type(data).__name__}"
         )
     return data
+
+
+def resolve_todo_filename(
+    repo_config: Mapping[str, Any] | None = None,
+    *,
+    override: str | None = None,
+    default: str = DEFAULT_TODO_FILE,
+) -> str:
+    """Resolve and validate the checklist filename (e.g. 'todo.md' or 'agent-kit-todo.md')."""
+    if override is not None:
+        candidate = override.strip()
+        if not candidate:
+            raise ValueError(
+                "Invalid todo_file '': must be a single .md filename without paths."
+            )
+    elif repo_config is not None and repo_config.get("todo_file") is not None:
+        raw = repo_config.get("todo_file")
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(
+                f"Invalid todo_file {raw!r}: must be a non-empty .md filename."
+            )
+        candidate = raw.strip()
+    else:
+        candidate = default
+
+    if (
+        "/" in candidate
+        or "\\" in candidate
+        or ".." in candidate
+        or candidate.startswith(".")
+        or not candidate.endswith(".md")
+    ):
+        raise ValueError(
+            f"Invalid todo_file '{candidate}': must be a single .md filename without paths."
+        )
+    return candidate
 
 
 def _resolve_glob_or_email(
@@ -110,7 +147,7 @@ def _resolve_glob_or_email(
 
 
 def resolve_drive_folders(
-    drive_glob: str = DRIVE_ATDD_GLOB,
+    drive_glob: str | None = DRIVE_ATDD_GLOB,
     *,
     drive_dir: Path | None = None,
     repo_root: Path = Path.cwd(),
@@ -119,13 +156,13 @@ def resolve_drive_folders(
     env: Mapping[str, str] | None = None,
     glob_fn: GlobFn = glob.glob,
 ) -> list[Path]:
-    """Resolve external ATDD docs folders: `--drive-dir` > `ATDD_DRIVE_DIR` > `docs_dir` > `drive_glob`."""
+    """Resolve external project docs folders: `--drive-dir` > `PROJECT_DOCS_DIR` > `docs_dir` > `drive_glob`."""
     if drive_dir is not None:
         expanded = drive_dir.expanduser()
         return [expanded] if expanded.is_dir() else []
 
     env_map = env if env is not None else os.environ
-    env_dir = env_map.get("ATDD_DRIVE_DIR", "").strip()
+    env_dir = env_map.get("PROJECT_DOCS_DIR", "").strip()
     if env_dir:
         expanded = Path(env_dir).expanduser()
         return [expanded] if expanded.is_dir() else []
@@ -139,6 +176,9 @@ def resolve_drive_folders(
             git_runner=git_runner,
             glob_fn=glob_fn,
         )
+
+    if drive_glob is None:
+        return []
 
     return _resolve_glob_or_email(
         drive_glob,

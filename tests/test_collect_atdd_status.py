@@ -36,18 +36,20 @@ class CollectAtddStatusTests(unittest.TestCase):
             (atdd_dir / "subdir.md").mkdir()
 
             lines, errors = collect_atdd_status.collect_drive_docs(
-                str(Path(tmp) / "GoogleDrive-*" / "My Drive" / "ATDD")
+                str(Path(tmp) / "GoogleDrive-*" / "My Drive" / "ATDD"),
+                repo_root=Path(tmp),
             )
 
         self.assertEqual(errors, [])
         joined = "\n".join(lines)
         self.assertIn("=== GOOGLE DRIVE ATDD MARKDOWN FILES ===", joined)
+        self.assertIn("TODO_FILE: todo.md", joined)
         self.assertNotIn("ignore.gdoc", joined)
         self.assertNotIn("subdir.md", joined)
         self.assertIn("My%20Drive/ATDD/a-todo.md", joined)
         self.assertLess(joined.index("a-todo.md"), joined.index("z-notes.md"))
 
-    def test_collect_drive_docs_uses_atdd_json_docs_dir(self) -> None:
+    def test_collect_drive_docs_uses_project_json_docs_dir_and_todo_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = root / "repo"
@@ -55,8 +57,8 @@ class CollectAtddStatusTests(unittest.TestCase):
             (repo / ".agents").mkdir(parents=True)
             atdd_dir.mkdir(parents=True)
             (atdd_dir / "atdd-todo.md").write_text("- [ ] From config\n", encoding="utf-8")
-            (repo / ".agents" / "atdd.json").write_text(
-                json.dumps({"docs_dir": str(atdd_dir)}),
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"docs_dir": str(atdd_dir), "todo_file": "atdd-todo.md"}),
                 encoding="utf-8",
             )
 
@@ -70,6 +72,7 @@ class CollectAtddStatusTests(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertEqual(stderr.getvalue(), "")
+        self.assertIn("TODO_FILE: atdd-todo.md", stdout.getvalue())
         self.assertIn("From config", stdout.getvalue())
 
     def test_collect_git_state_clean_and_dirty_with_stashes(self) -> None:

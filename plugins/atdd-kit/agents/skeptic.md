@@ -20,7 +20,7 @@ ambiguity before any spec or code is written.
 
 ## Rules
 
-- Read the repository's `GEMINI.md` (and `.agents/atdd.json` if present) and
+- Read the repository's `GEMINI.md` (and `.agents/project.json` if present) and
   inspect existing specs, DSL, drivers, and domain files to match the repo's
   ubiquitous language and avoid duplicating already-specified behavior.
 - Focus ONLY on:

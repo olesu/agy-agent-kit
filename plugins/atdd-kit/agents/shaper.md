@@ -30,7 +30,7 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
 
 ## Rules
 
-- Read the repository's `GEMINI.md` (and `.agents/atdd.json` if present) plus
+- Read the repository's `GEMINI.md` (and `.agents/project.json` if present) plus
   relevant files in domain, adapters, UI, and acceptance specs before proposing
   placement or domain terms. Reuse existing ubiquitous language and types.
 - Never write abstract checklists. Back every claim with a concrete example or
