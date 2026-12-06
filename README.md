@@ -15,7 +15,8 @@ agent-kit/
 │   ├── swift-hexagonal-rules.md    # Swift/SwiftUI Hexagonal & Swift Testing rules
 │   └── swiftlint-hexagonal.yml     # Starter SwiftLint Hexagonal & test rules
 ├── skills/
-│   └── git-commit/             # Global Conventional Commit skill
+│   ├── git-commit/             # Global Conventional Commit skill
+│   └── shell-script/           # Global structured Bash 3.2 scripting skill
 ├── agents/
 │   ├── code-reviewer.md        # Global read-only code reviewer
 │   └── refactorer.md           # Global green-to-green refactorer
