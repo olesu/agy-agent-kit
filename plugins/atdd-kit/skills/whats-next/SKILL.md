@@ -45,19 +45,23 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
      open or already resolved in current code.
 
 3. **Cross-check coverage:**
-   - Compare every scenario in each `three-amigos-*.md` checklist against the
-     implemented specs and `git stash list` to classify each scenario as
-     implemented, `Stashed WIP`, or `Missing`.
+   - Compare every scenario and Slice Sequence item in each `three-amigos-*.md`
+     doc against implemented specs and `git stash list` to classify specs as
+     implemented, `Stashed WIP`, or `Missing`, and surface any upcoming `[Tidy]`
+     prep steps or `[Adapter Integration]` items.
    - List unchecked (`- [ ]`) items from the configured TODO checklist (and
      any other checklist `.md` files), noting explicitly if any item or
      sub-item is already resolved in code (without editing the checklist).
 
 4. **Present the summary:**
-   - **Recommended Next Step:** One concrete next action (e.g., resuming a
-     stashed spec or writing the next missing scenario).
-   - **Missing / Stashed Specs (from Three Amigos):** Table or bullets with
-     scenario name, source doc, target spec file, and status (`Missing` /
-     `Stashed WIP`).
+   - **Recommended Next Step:** One concrete next action (e.g., running a
+     prerequisite `[Tidy]` prep step, resuming a stashed spec, implementing the
+     next missing `[Vertical]` scenario, or tackling an `[Adapter Integration]`
+     slice).
+   - **Upcoming Slice Items & Missing / Stashed Specs (from Three Amigos):**
+     Table or bullets covering upcoming `[Tidy]` / `[Adapter Integration]` items
+     and `[Vertical]` scenarios with source doc, target spec/layer, and status
+     (`Pending`, `Missing`, or `Stashed WIP`).
    - **Open Checklist TODOs:** Unchecked `- [ ]` items from the configured
      TODO checklist.
    - **Working Tree & Stashes:** Any uncommitted changes or relevant stashes.

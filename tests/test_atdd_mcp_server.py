@@ -23,21 +23,25 @@ import atdd_mcp_server  # noqa: E402
 
 SAMPLE_WORKSHOP = """# Three Amigos Workshop Conclusions: Refresh Credit
 
-## 1. Existing Specs & Coverage Baseline
+## 1. Slice Sequence
+
+1. `[Vertical]` Reload dashboard credit balance from the core service.
+
+## 2. Existing Specs & Coverage Baseline
 
 - `Tests/Specs/CreditSpecs.swift`
 
-## 2. Finalized Business Rules & Decisions
+## 3. Finalized Business Rules & Decisions
 
 - Refresh reloads balance from the core service.
 
-## 3. Specification Checklist & Concrete Examples
+## 4. Specification Checklist & Concrete Examples
 
 | # | Scenario | Given | When | Then | Target Spec File |
 |---|---|---|---|---|---|
 | 1 | Refresh credit | `authenticated` | `opensDashboard` | `shows credit` | `CreditSpecs.swift` |
 
-## 4. Architectural Placement Summary
+## 5. Architectural Placement Summary
 
 - `Domain/`: `CreditService`
 """
@@ -177,7 +181,7 @@ class AtddMcpServerTests(unittest.TestCase):
             self.assertIn("Saved:", save_resp["result"]["content"][0]["text"])
             self.assertTrue((drive / "three-amigos-refresh-credit.md").is_file())
 
-            # Blocker tag fails cleanly as tool error
+            # Blocker and Split? tags fail cleanly as tool errors
             blocker_resp = atdd_mcp_server.handle_message(
                 {
                     "jsonrpc": "2.0",
@@ -196,6 +200,25 @@ class AtddMcpServerTests(unittest.TestCase):
             assert blocker_resp is not None
             self.assertTrue(blocker_resp["result"]["isError"])
             self.assertIn("[Blocker]", blocker_resp["result"]["content"][0]["text"])
+
+            split_resp = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 17,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "save_workshop_doc",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "slug": "needs-split",
+                            "content": SAMPLE_WORKSHOP + "\n[Split?] Split adapter\n",
+                        },
+                    },
+                }
+            )
+            assert split_resp is not None
+            self.assertTrue(split_resp["result"]["isError"])
+            self.assertIn("[Split?]", split_resp["result"]["content"][0]["text"])
 
             # 3. collect_atdd_status
             def fake_git(args: list[str], cwd: Path) -> tuple[int, str, str]:

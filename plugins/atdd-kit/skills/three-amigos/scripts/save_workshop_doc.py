@@ -38,6 +38,7 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 HEADING_RE = re.compile(r"^#{2,3}\s+(.+)$")
 H1_RE = re.compile(r"^#\s+\S")
 BLOCKER_RE = re.compile(r"\[blocker\]", re.IGNORECASE)
+SPLIT_RE = re.compile(r"\[split\?\]", re.IGNORECASE)
 
 
 def normalize_slug(raw: str) -> str:
@@ -65,7 +66,7 @@ def validate_workshop_markdown(
     *,
     required_layers: list[str] | None = None,
 ) -> list[str]:
-    """Verify required workshop sections, Given/When/Then table, and no open blockers."""
+    """Verify workshop sections, Given/When/Then table, and no blockers/splits."""
     errors: list[str] = []
     stripped = content.strip()
     if not stripped:
@@ -78,6 +79,9 @@ def validate_workshop_markdown(
     if BLOCKER_RE.search(stripped):
         errors.append("Unresolved '[Blocker]' tags remain; resolve before persisting.")
 
+    if SPLIT_RE.search(stripped):
+        errors.append("Unresolved '[Split?]' tags remain; resolve before persisting.")
+
     headings = [
         match.group(1).lower()
         for line in lines
@@ -85,6 +89,7 @@ def validate_workshop_markdown(
     ]
 
     required_groups: list[tuple[str, tuple[str, ...]]] = [
+        ("slice sequence", ("slice", "work item", "iteration")),
         ("existing specs / DSL baseline", ("existing", "baseline", "dsl", "coverage")),
         ("finalized rules / decisions", ("rule", "decision", "scope")),
         (

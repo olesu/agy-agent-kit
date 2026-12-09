@@ -27,21 +27,25 @@ import save_workshop_doc  # noqa: E402
 
 SAMPLE_WORKSHOP_GENERIC = """# Three Amigos Workshop Conclusions: Refresh Credit
 
-## 1. Existing Specs & Coverage Baseline
+## 1. Slice Sequence
+
+1. `[Vertical]` Reload dashboard credit balance from the core service.
+
+## 2. Existing Specs & Coverage Baseline
 
 - `tests/specs/available_credit`
 
-## 2. Finalized Business Rules & Decisions
+## 3. Finalized Business Rules & Decisions
 
 - Refresh reloads balance from the core service.
 
-## 3. Specification Checklist & Concrete Examples
+## 4. Specification Checklist & Concrete Examples
 
 | # | Scenario | Given | When | Then | Target Spec File |
 |---|---|---|---|---|---|
 | 1 | Refresh credit | `authenticated` | `opensDashboard` | `shows credit` | `available_credit` |
 
-## 4. Architectural Placement Summary
+## 5. Architectural Placement Summary
 
 - `core/`: `DashboardService`
 """
@@ -84,14 +88,43 @@ class SaveWorkshopDocTests(unittest.TestCase):
             [],
         )
 
-    def test_validate_workshop_markdown_rejects_open_blocker_and_missing_sections(self) -> None:
+    def test_validate_workshop_markdown_rejects_open_blocker_split_and_missing_sections(self) -> None:
         with_blocker = SAMPLE_WORKSHOP_GENERIC + "\n- [Blocker] Needs answer\n"
         errors = save_workshop_doc.validate_workshop_markdown(with_blocker)
         self.assertTrue(any("Blocker" in err for err in errors))
 
+        with_split = SAMPLE_WORKSHOP_GENERIC + "\n- [Split?] Split adapter out\n"
+        split_errors = save_workshop_doc.validate_workshop_markdown(with_split)
+        self.assertTrue(any("Split?" in err for err in split_errors))
+
+        with_lower_split = SAMPLE_WORKSHOP_GENERIC + "\n- [split?] Lowercase split\n"
+        lower_split_errors = save_workshop_doc.validate_workshop_markdown(
+            with_lower_split
+        )
+        self.assertTrue(any("Split?" in err for err in lower_split_errors))
+
+        without_slice = SAMPLE_WORKSHOP_GENERIC.replace(
+            "## 1. Slice Sequence\n\n1. `[Vertical]` Reload dashboard credit balance from the core service.\n\n",
+            "",
+        )
+        missing_slice_errors = save_workshop_doc.validate_workshop_markdown(
+            without_slice
+        )
+        self.assertTrue(
+            any("slice sequence" in err.lower() for err in missing_slice_errors)
+        )
+
+        for alt_heading in ("## 1. Work Items", "## 1. Iteration Order"):
+            alt_doc = SAMPLE_WORKSHOP_GENERIC.replace(
+                "## 1. Slice Sequence", alt_heading
+            )
+            self.assertEqual(
+                save_workshop_doc.validate_workshop_markdown(alt_doc), []
+            )
+
         incomplete = "# Title Only\n\n## 1. Existing Specs\n"
         missing_errors = save_workshop_doc.validate_workshop_markdown(incomplete)
-        self.assertGreaterEqual(len(missing_errors), 3)
+        self.assertGreaterEqual(len(missing_errors), 4)
 
     def test_resolve_target_path_refuses_repo_location(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

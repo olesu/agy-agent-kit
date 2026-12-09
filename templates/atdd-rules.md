@@ -67,14 +67,20 @@ When implementing features or fixing failing acceptance specs:
 
 1. **Read failing specs** without modifying them and identify the exact compiler
    error or failed assertion.
-2. **Implement minimal code** across DSL/driver, domain, and adapters as
-   demanded by the spec, plus focused unit tests for any changed production
+2. **Pre-Edit Scope Check (`implement-spec`):** Before editing production code,
+   state `Concept` (1 sentence, no compound "and"), `Mode` (`Vertical` |
+   `Adapter Integration` | `Tidy`), and `Tripwires`. Halt at Level 1 before
+   green if the spec bundles multiple concepts, couples a new real adapter into
+   a feature `[Vertical]`, or requires a non-trivial prerequisite `[Tidy]`
+   refactor.
+3. **Implement minimal code** across DSL/driver, domain, and adapters as
+   demanded by the slice, plus focused unit tests for any changed production
    logic.
-3. **Run the repository's verification command** (from `GEMINI.md`) once green.
-4. **Refactor on every red-to-green transition:** Once green, invoke the
+4. **Run the repository's verification command** (from `GEMINI.md`) once green.
+5. **Refactor on every red-to-green transition:** Once green, invoke the
    `refactorer` subagent following the `refactor` skill on the changed files,
    then re-run the verification command.
-5. **Mandatory review gate (every time):** Before stopping for human review,
+6. **Mandatory review gate (every time):** Before stopping for human review,
    invoke a read-only `code-reviewer` subagent against `GEMINI.md`. Whenever
    acceptance specs, DSL, or driver files changed, also invoke a read-only
    `atdd-reviewer` subagent following the `atdd-review` skill.

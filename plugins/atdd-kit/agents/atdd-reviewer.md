@@ -26,7 +26,11 @@ added or modified files across these four axes:
    - Do test/suite descriptions accurately match the user story and what the test
      actually asserts?
    - Are Given/When/Then steps free of incidental setup from unrelated stories?
-   - Is each spec focused on a single behavioral rule?
+   - Is each spec focused on a single conceptual rule (no compound "and"
+     bundling multiple independent behaviors)?
+   - Is the business acceptance spec free of real technology adapter coupling
+     (HTTP, OAuth, Keychain, or storage mechanics that belong in
+     `[Adapter Integration]` tests behind a domain port)?
 2. **Non-Trivial Assertions (Specs + Drivers):**
    - Do `Then` assertions prove the story's core behavior occurred rather than
      passing trivially via defaults or side effects?
@@ -46,7 +50,7 @@ added or modified files across these four axes:
 
 Report findings concisely with exact `file://` links:
 
-- **Must Fix:** Story misalignment, trivial/tautological assertions, DSL leaks,
-  or faked driver state.
+- **Must Fix:** Story misalignment, multi-concept or adapter-coupled specs,
+  trivial/tautological assertions, DSL leaks, or faked driver state.
 - **Should Consider:** Naming, clarity, or missing edge-case coverage.
 - **Looks Good:** What aligns well.

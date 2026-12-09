@@ -8,9 +8,11 @@ description: >-
 
 # Safe Refactoring Workflow
 
-Use this skill when improving internal structure without changing observable
-functionality. Read the active repository's `GEMINI.md` for layer paths,
-language/concurrency rules, and test/verify commands.
+Use this skill for `[Tidy]` structural work—both post-green refactoring and
+standalone pre-feature prep passes (e.g., extracting a seam/port, renaming, or
+reorganizing before a `[Vertical]` or `[Adapter Integration]` slice)—without
+changing observable functionality. Read the active repository's `GEMINI.md` for
+layer paths, language/concurrency rules, and test/verify commands.
 
 ## Objectives
 
@@ -32,6 +34,9 @@ language/concurrency rules, and test/verify commands.
 - **Zero Behavior Change:** Never mix feature work or bug fixes with
   refactoring, and never weaken assertions or edit acceptance specs to make a
   refactor pass.
+- **Wide Mechanical `[Tidy]` Sweeps Allowed:** High file or line counts are
+  valid in a single `[Tidy]` iteration when applying one uniform structural
+  transformation with zero behavior change and all existing tests stay green.
 - **Architecture & Hygiene (`GEMINI.md`):** Preserve Hexagonal boundaries,
   strict concurrency rules, boundary error contracts, and minimal DTO decoding.
 - **Review Gate:** Once full verification is green, invoke a read-only
