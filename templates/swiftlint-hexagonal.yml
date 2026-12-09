@@ -20,6 +20,10 @@ line_length:
   warning: 120
   error: 150
 
+function_body_length:
+  warning: 35
+  error: 60
+
 custom_rules:
   no_unchecked_sendable:
     name: "No @unchecked Sendable"
@@ -29,14 +33,14 @@ custom_rules:
 
   no_ui_in_domain:
     name: "No UI Frameworks in Domain"
-    included: "Sources/Domain/.*"
+    included: "(^|/)Sources/Domain/.*"
     regex: "import\\s+(SwiftUI|AppKit|UIKit)"
     message: "Domain/ must not import UI frameworks."
     severity: error
 
   no_ports_or_adapters_in_ui:
     name: "No Driven Ports or Adapters in UI"
-    included: "Sources/UI/.*"
+    included: "(^|/)Sources/UI/.*"
     # Append project-specific driven port/adapter suffixes as needed.
     regex: "(Repository|HTTPClient)"
     message: "UI/ must not reference driven ports or adapters directly; depend on a Domain/ application service instead."
@@ -44,7 +48,7 @@ custom_rules:
 
   no_trapping_unique_keys_dictionary_in_tests:
     name: "No Trapping Dictionary(uniqueKeysWithValues:) in Tests"
-    included: "Tests/.*"
+    included: "(^|/)Tests/.*"
     regex: "Dictionary\\(uniqueKeysWithValues:"
     message: "Avoid Dictionary(uniqueKeysWithValues:) in tests; it traps on duplicate keys instead of failing an assertion."
     severity: error

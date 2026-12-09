@@ -13,6 +13,7 @@ agent-kit/
 ├── templates/
 │   ├── atdd-rules.md               # Stack-agnostic ATDD & testing guardrails
 │   ├── swift-hexagonal-rules.md    # Swift/SwiftUI Hexagonal & Swift Testing rules
+│   ├── swift-verify.sh             # Starter SwiftPM/Xcode verification script
 │   └── swiftlint-hexagonal.yml     # Starter SwiftLint Hexagonal & test rules
 ├── skills/
 │   ├── git-commit/             # Global Conventional Commit skill
@@ -115,5 +116,5 @@ python3 -B scripts/verify.py
 2. Keep `<repo>/GEMINI.md` focused on local architecture folders,
    language/concurrency rules, verification commands, domain actors, and a
    concise ATDD/TDD guardrail block (see `templates/atdd-rules.md`; Swift and
-   SwiftUI Hexagonal projects can also use `templates/swift-hexagonal-rules.md`
-   and `templates/swiftlint-hexagonal.yml`).
+   SwiftUI Hexagonal projects can also use `templates/swift-hexagonal-rules.md`,
+   `templates/swiftlint-hexagonal.yml`, and `templates/swift-verify.sh`).

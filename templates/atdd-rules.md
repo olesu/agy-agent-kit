@@ -41,6 +41,11 @@ and external ATDD documentation directories.
   domain application/use-case service entry point rather than directly depending
   on driven ports or wiring ports to domain services.
 - Keep infrastructure/adapter wiring at the composition root.
+- **Cohesive decomposition (Functional Core, Imperative Shell):** Separate
+  pure, synchronous translation (encoding, parsing, validation) into small
+  concrete types rather than hiding them privately inside async orchestrators;
+  keep async coordinators thin at one abstraction level and inject
+  non-determinism (IDs, clocks) via collaborators or defaulted closures.
 - **Boundary and security hygiene:**
   - Wrap raw infrastructure or serialization errors at the adapter boundary,
     handle protocol error payloads explicitly (preserving safe error codes
@@ -58,8 +63,17 @@ and external ATDD documentation directories.
 - **Boundary and failure coverage:** Test malformed or missing-key payloads,
   empty-string inputs (`""`), thrown dependency errors, and both 4xx and 5xx
   HTTP responses (using parameterized tests where supported).
+- **Single-concern tests & AAA locality:** Keep each test focused on one
+  concern (decoding, wire contract, security policy, or orchestration) rather
+  than kitchen-sink tests with "and/with" titles; use helper defaults only for
+  irrelevant setup and pass any value checked in Assert explicitly in Arrange.
+- **Listen to test friction:** Treat ceremony stubs (faking Step 1 just to
+  reach Step 2), spy-and-reparse plumbing for generated values, or splitting one
+  production type's tests across multiple files as signals to decompose the
+  production type rather than work around coupling in tests.
 - **DRY test helpers:** Group and parameterize test setup helpers instead of
-  duplicating inline stub closures across tests.
+  duplicating inline stub closures across tests or hiding asserted inputs
+  behind defaults.
 
 ## ATDD Agent Workflow
 

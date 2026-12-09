@@ -39,6 +39,12 @@ alongside `templates/atdd-rules.md`).
   instead of showing an error state. DTOs decode only fields used by the adapter
   or domain. Disable caching on sensitive auth requests and redact secrets in
   debug descriptions.
+- **Cohesive decomposition (Functional Core, Imperative Shell):** Separate pure,
+  synchronous translation (URL/form/JSON encoding, parsing, validation) into
+  small concrete `nonisolated` `struct`s or caseless `enum`s rather than hiding
+  them privately inside async orchestrators—avoiding unnecessary protocols.
+  Keep async coordinators thin and at one abstraction level, and inject
+  non-determinism (e.g., `UUID`, clocks) via defaulted `@Sendable` closures.
 
 ## Swift Testing Rules
 
@@ -53,5 +59,15 @@ alongside `templates/atdd-rules.md`).
 - **Boundary and failure coverage:** Test malformed or missing-key JSON
   responses, empty-string inputs (`""`), thrown dependency errors, and both 4xx
   and 5xx HTTP responses (using parameterized `@Test(arguments:)`).
+- **Single-concern tests & AAA locality:** Keep each `@Test` focused on one
+  concern (decoding, wire contract, security policy, or orchestration) rather
+  than kitchen-sink tests with "and/with" titles. Use helper defaults only for
+  irrelevant setup, pass any value checked in Assert explicitly in Arrange, and
+  prefer `try #require(...)` over `?? ""` fallbacks.
+- **Listen to test friction:** Treat ceremony stubs (faking Step 1 just to
+  reach Step 2), spy-and-reparse plumbing for generated values, or splitting
+  one production type's tests across multiple files as signals to decompose the
+  production type rather than work around coupling in tests.
 - **DRY test helpers:** Keep test setup helpers grouped together and
-  parameterized rather than duplicating inline stub closures across tests.
+  parameterized without duplicating inline stub closures across tests or hiding
+  asserted inputs behind defaults.
