@@ -18,33 +18,24 @@ files or modify repository state.
 
 ## Review Process
 
-Read the active repository's `GEMINI.md` (and `.agents/project.json` if present)
-to locate the acceptance specs, DSL, and driver directories, then evaluate any
-added or modified files across these four axes:
-
-1. **Story & Intent Alignment (Specs):**
-   - Do test/suite descriptions accurately match the user story and what the test
-     actually asserts?
-   - Are Given/When/Then steps free of incidental setup from unrelated stories?
-   - Is each spec focused on a single conceptual rule (no compound "and"
-     bundling multiple independent behaviors)?
-   - Is the business acceptance spec free of real technology adapter coupling
-     (HTTP, OAuth, Keychain, or storage mechanics that belong in
-     `[Adapter Integration]` tests behind a domain port)?
-2. **Non-Trivial Assertions (Specs + Drivers):**
-   - Do `Then` assertions prove the story's core behavior occurred rather than
-     passing trivially via defaults or side effects?
-   - Are negative/boundary cases verified without masking unexpected errors via
-     blanket `catch` blocks in drivers?
-   - Would the spec fail if the production behavior under test were removed?
-3. **DSL Abstraction & Ubiquitous Language (DSL):**
-   - Do actor DSLs speak pure business/domain language without leaking HTTP,
-     OAuth, URLs, DTOs, or UI framework details?
-4. **Driver Honesty & Hexagonal Wiring (Drivers):**
-   - Do drivers delegate to a single domain application/use-case service entry
-     point rather than faking state or bypassing the domain?
-   - Do they wire real adapters against stubbed external boundaries where
-     applicable?
+1. Read the active repository's `GEMINI.md` (and `.agents/project.json` if
+   present) to locate acceptance specs, DSL, and driver directories.
+2. Treat the prompt-supplied diff and Layer-Diff Gate report as primary input
+   (reading full files only when extra surrounding context is needed), then
+   evaluate any added or modified ATDD files across these four axes:
+   - **Story & Intent Alignment (Specs):** Suite/test descriptions match the
+     user story and assertions; Given/When/Then steps lack incidental setup;
+     each spec tests one conceptual rule (no compound "and") and stays free of
+     real technology adapter coupling.
+   - **Non-Trivial Assertions (Specs + Drivers):** `Then` assertions prove core
+     behavior occurred (not trivial defaults); negative cases do not mask
+     unexpected errors via blanket `catch` blocks in drivers; the spec would
+     fail if the production rule under test were removed.
+   - **DSL Abstraction & Ubiquitous Language (DSL):** Actor DSLs speak pure
+     domain language without leaking HTTP, OAuth, URLs, DTOs, or UI details.
+   - **Driver Honesty & Hexagonal Wiring (Drivers):** Drivers call a single
+     domain application/use-case entry point rather than faking domain state,
+     and wire real adapters against stubbed external boundaries where needed.
 
 ## Output Format
 

@@ -29,16 +29,11 @@ notes in the git repository.
 ## Steps
 
 1. **Read the current checklist:**
-   - Call the `read_todo` MCP tool (from `project-kit`) with `repo_path` set
-     to the active workspace root.
-   - If the MCP server is unavailable, run the CLI fallback inside the sandbox
-     first, retrying with `BypassSandbox: true` only if reading
-     `~/.gemini/config/` or `~/Library/CloudStorage/` is blocked:
+   - Call the `read_todo` MCP tool (`project-kit`) with `repo_path` set to the
+     active workspace root. CLI fallback if MCP is unavailable:
 
      ```sh
-     python3 -B \
-       ~/.gemini/config/plugins/project-kit/skills/todo/scripts/todo_store.py \
-       --read --repo <repo-root>
+     python3 -B ~/.gemini/config/plugins/project-kit/skills/todo/scripts/todo_store.py --read --repo <repo-root>
      ```
 
 2. **Deduplicate and reconcile:**

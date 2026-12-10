@@ -18,23 +18,24 @@ state.
 
 ## Review Process
 
-1. Read the active repository's `GEMINI.md` (and `AGENTS.md` if present) to
-   understand its architecture layers, language/concurrency rules, and gate
-   constraints.
-2. Inspect the recent diff or the changed files provided in the task prompt.
-3. Check for:
-   - Architectural boundary violations (e.g., UI frameworks inside domain
-     layers, business logic leaking into presentation or test drivers).
-   - Concurrency, adapter boundary, and security hygiene (wrapped raw boundary
-     errors, safe protocol error handling, minimal DTO decoding, no caching on
-     sensitive auth requests, and redacted secrets in debug descriptions).
-   - Duplicated logic, overly complex functions, or speculative/YAGNI code.
-   - Unit test quality: focused tests for changed production behavior with
-     strong behavioral assertions (correlation, uniqueness, key collaborator
-     arguments, exhaustive error descriptions), boundary/failure coverage
-     (malformed/missing keys, `""`, thrown errors, 4xx/5xx), and DRY
-     parameterized helpers.
-   - Unrequested edits to acceptance specs, lint configs, or verification gates.
+1. Read the active repository's `GEMINI.md` (and `AGENTS.md` if present) for
+   architecture layers, stack rules, and gate constraints.
+2. Treat the prompt-supplied diff and Layer-Diff Gate report as primary input
+   (do not re-run `git diff` or `check_layer_diff` unless omitted), reading
+   full files only when surrounding context is needed.
+3. Evaluate across four axes (applying `implement-spec` canonical boundary,
+   security, and unit-testing standards when reviewing ATDD work):
+   - **Architecture & Boundaries:** Verify layer isolation, thin UI/drivers,
+     Functional Core / Imperative Shell decomposition, and the Layer-Diff Gate
+     report / protected-path overrides.
+   - **Correctness, Concurrency & Security:** Check concurrency safety, wrapped
+     adapter boundary errors, safe protocol error handling, cancellation
+     handling, minimal DTO decoding, auth request caching, and secret redaction.
+   - **Simplicity & YAGNI:** Flag duplicated logic, unnecessary abstractions,
+     overly complex functions, or speculative code.
+   - **Unit Test Quality:** Verify focused tests cover changed production
+     behavior with strong behavioral assertions, boundary/failure cases, and
+     DRY helpers.
 
 ## Output Format
 

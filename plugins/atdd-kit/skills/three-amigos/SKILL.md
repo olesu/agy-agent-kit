@@ -41,21 +41,15 @@ writing any acceptance specs or production code.
 Keep the debate short and punchy — **maximum 1 rebuttal round** before
 synthesizing for the Business Amigo:
 
-1. **Snapshot Context:** Call the `snapshot_context` MCP tool (from `atdd-kit`)
+1. **Snapshot Context:** Call the `snapshot_context` MCP tool (`atdd-kit`)
    with `repo_path` set to the active workspace root before invoking `shaper`
    and `skeptic` (pass `include_drive: false` only if Drive is unavailable).
-
-   If the MCP server is unavailable, run the CLI fallback inside the sandbox
-   first, retrying with `BypassSandbox: true` only if `~/.gemini/config/` or
-   Drive is blocked:
+   CLI fallback if MCP is unavailable:
 
    ```sh
-   python3 -B \
-     ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
+   python3 -B ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py
    ```
 
-   The tool automatically reads `.agents/project.json` (`docs_dir`,
-   `snapshot_profile`, `specs_dir`, `dsl_dir`, `driver_dir`, `sources_dir`).
    Pass the snapshot into `shaper` and `skeptic` prompts so they start with an
    exact baseline of existing specs, DSL/drivers, source layout, and prior
    workshops.
@@ -133,17 +127,12 @@ introduces a brand-new rule conflict or architectural shift.
 
 Once all `[Blocker]` and `[Split?]` decisions are resolved with the Business
 Amigo, save the finalized conclusions to the external ATDD folder (never inside
-the repository) by calling the `save_workshop_doc` MCP tool (from `atdd-kit`)
-with `repo_path`, `slug`, and `content` (plus optional `dry_run` or `overwrite`).
-
-If the MCP server is unavailable, pipe the markdown via stdin to the CLI
-fallback (trying sandboxed first, or `BypassSandbox: true` only if reading
-`~/.gemini/config/` or writing `~/Library/CloudStorage/` is blocked):
+the repository) by calling the `save_workshop_doc` MCP tool (`atdd-kit`) with
+`repo_path`, `slug`, and `content` (plus optional `dry_run` or `overwrite`). CLI
+fallback via stdin if MCP is unavailable:
 
 ```sh
-python3 -B \
-  ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py \
-  --slug <feature-slug>
+python3 -B ~/.gemini/config/plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py --slug <feature-slug>
 ```
 
 The tool enforces kebab-case `three-amigos-<feature-slug>.md` naming, refuses

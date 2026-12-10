@@ -10,8 +10,8 @@ description: >-
 
 Use this skill to implement features from acceptance specifications using
 Hexagonal Architecture and strict Acceptance Test-Driven Development (ATDD).
-Read the repository's `GEMINI.md` (and `.agents/project.json` if present) for
-concrete directory paths, stack rules, and test/verify commands.
+Read the repository's `GEMINI.md` and `.agents/project.json` for local directory
+paths, stack rules, and test/verify commands.
 
 ## Work-Item Types (Never Blend in One Iteration)
 
@@ -49,29 +49,50 @@ behavioral changes (strict cognitive budget) from uniform structural changes
   `[Adapter Integration]` without a user-authored or user-approved failing
   integration test against a mocked/stubbed external boundary; if missing,
   draft the test and pause for user approval.
-- **Minimal Implementation (Strict TDD / YAGNI):** Implement **only** what is
-  strictly required to make the current failing spec compile and pass. Never
-  speculate or build domain entities, services, ports, or adapters ahead of
-  what the current spec demands.
-- **Strict Red-Green & Unit Coverage:** Never write production code before a
-  spec or test is failing for the right reasons, and work on one failing spec
-  at a time. Any new or modified domain, adapter, or UI behavior must have
-  focused unit tests with strong behavioral assertions (correlation, uniqueness,
-  key collaborator arguments, exhaustive error descriptions), boundary/failure
-  coverage (malformed/missing keys, `""`, thrown dependency errors, 4xx/5xx),
-  and DRY parameterized test helpers.
+- **Minimal Implementation (Strict TDD / YAGNI):** Work on one failing spec at
+  a time. Implement **only** what is strictly required to make it compile and
+  pass; never write production code before a spec or unit test fails for the
+  right reasons.
 - **Mutation Check on Existing Behavior:** If a newly added spec turns green
   after DSL/driver wiring with no production code changes, temporarily remove or
   invert the targeted production guard/logic, run the filtered spec test to
   prove it fails for the right reason, then restore it and re-verify.
-- **Hexagonal Architecture & Boundary Hygiene:** Never import UI frameworks into
-  the domain layer. Keep business rules and use-case orchestration in domain
-  services, ensure UI view models and test drivers call a single domain
-  application service entry point, wrap raw adapter boundary errors, handle
-  protocol error payloads safely, decode only used DTO fields, disable caching
-  on sensitive auth requests, and redact secrets in debug descriptions.
+- **Hexagonal Boundaries:** Keep domain layers isolated from UI frameworks; keep
+  UI view models and test drivers calling a single domain application/use-case
+  entry point; separate pure synchronous translation (Functional Core) from
+  thin async orchestrators with injected non-determinism.
 - **Review Boundary:** Always halt and present changes immediately once the
-  verification command and review gate succeed.
+  verification command, Layer-Diff Gate, and review gate succeed.
+
+## Quality Standards (Canonical)
+
+These standards apply to all domain, adapter, UI, and unit-test code created or
+modified during ATDD execution:
+
+- **Boundary & Security Hygiene:**
+  - Wrap raw infrastructure or serialization errors at the adapter boundary.
+  - Handle protocol error payloads safely, preserving safe error codes without
+    leaking secrets.
+  - Map cancellation cleanly so UI async loaders ignore cancellation instead of
+    surfacing error states.
+  - Decode only fields used by the adapter or domain in DTOs.
+  - Disable caching on sensitive auth requests and redact secrets in debug
+    descriptions.
+- **Unit-Testing Quality:**
+  - Write focused unit tests for every new or changed production rule.
+  - Use strong behavioral assertions: assert value correlation, uniqueness, key
+    collaborator arguments, and exhaustive error descriptions (not just
+    non-emptiness).
+  - Cover boundary and failure paths: malformed or missing keys, empty strings
+    (`""`), thrown dependency errors, and both 4xx and 5xx responses (using
+    parameterized tests where supported).
+  - Keep single-concern tests with AAA locality: pass any value checked in
+    Assert explicitly in Arrange rather than hiding asserted inputs behind
+    helper defaults.
+  - Listen to test friction: treat ceremony stubs, spy-and-reparse plumbing for
+    generated values, or splitting one type's tests across files as signals to
+    decompose the production type.
+  - Use DRY, parameterized test helpers instead of duplicated inline stubs.
 
 ## Step-by-Step Execution
 
@@ -95,8 +116,8 @@ Tripwires: None (proceeding) | <tripwire -> halting to split>
 Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 
 - **Level 0 — Clean Single Concept (`Tripwires: None`):** Proceed silently
-  with no permission prompt. Implement, add unit tests, refactor, verify, run
-  review gates, and stop for human review.
+  with no permission prompt. Implement, add unit tests, conditionally refactor,
+  verify, run gates, and stop for human review.
 - **Level 1 — Tripwire Fires (Halt Before Green):** Fires on:
   1. Multi-concept spec needing a compound "and".
   2. New real technology adapter bundled into a feature `[Vertical]`.
@@ -116,15 +137,13 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
     each micro-TDD step (pausing only if a genuinely new unpredicted concept
     emerges).
   - **Commit-as-you-go logical commits (Option A):** Use `git-commit` after each
-    green internal increment (e.g., `refactor(...)` prep -> `feat(domain)` pure
-    core + unit tests -> `feat(...)` wiring + green acceptance spec). Keep the
+    green internal increment (`refactor(...)` prep -> `feat(domain)` pure core +
+    unit tests -> `feat(...)` wiring + green acceptance spec). Keep the
     not-yet-passing acceptance spec unstaged during intermediate commits, stage
-    explicit file paths only, run the Layer-Diff Gate with `staged_only: true`
-    (or `--staged`) to verify staged boundaries, confirm each intermediate
-    commit compiles and passes targeted unit/existing tests, and run the full
-    verification script, `refactorer`, Layer-Diff Gate, and
-    `code-reviewer`/`atdd-reviewer` gates on the final green wiring commit before
-    presenting the commit log for review.
+    explicit file paths only, run `check_layer_diff` with `staged_only: true`
+    to verify staged boundaries, confirm each intermediate commit compiles and
+    passes targeted unit/existing tests, and run Step 3 on the final green
+    wiring commit before presenting the commit log for review.
 - **`[Adapter Integration]` Entry Check:** Confirm a user-authored or
   user-approved failing mocked-boundary integration test exists before editing
   adapter production code; if missing, draft the test and pause for user
@@ -137,33 +156,39 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 - Implement driver code, domain entities/ports/services, adapters, or UI
   **only** when the active slice's assertions or execution explicitly require
   them.
-- Add or update focused unit tests for every new or modified domain, adapter,
-  or UI component (or preserve green tests with zero behavior change for
-  `[Tidy]`).
+- Add or update focused unit tests obeying `Quality Standards (Canonical)` (or
+  preserve green tests with zero behavior change for `[Tidy]`).
 
-### Step 3: Verify, Refactor, Layer-Diff Gate, Review, and Stop
+### Step 3: Verify, Conditional Refactor, Layer-Diff Gate, and Review
 
-- Run the repository's fast test command for the inner loop, then run the full
-  verification script from `GEMINI.md`.
-- Once green, invoke the `refactorer` subagent (following the `refactor` skill)
-  on the changed files and re-run the verification script.
-- Run the deterministic **Layer-Diff Gate** before invoking reviewers:
-  - Call the `check_layer_diff` MCP tool (from `atdd-kit`) with `repo_path`
-    and `mode` (`vertical`, `adapter`, or `tidy`), or pass `--mode <mode>` to
-    the verification script (`verify --mode <mode>`).
-  - If the MCP server is unavailable, run the CLI fallback inside the sandbox
-    (retrying with `BypassSandbox: true` only if `~/.gemini/config/` or `git` is
-    blocked):
+1. **Confirm Green:** Run the repository's fast targeted test command during
+   the TDD loop until all targeted tests pass.
+2. **Conditional Refactor (`refactorer`):**
+   - **Skip `refactorer`** for trivial diffs (e.g., DSL/driver-only wiring or
+     clean single-file changes roughly `<= 30` lines).
+   - **Invoke `refactorer`** (`Model: "inherit"`, following `refactor`) only for
+     non-trivial diffs (multi-file changes, new domain/adapter/UI logic, or
+     visible duplication/coupling). Pass the confirmed-green status, changed
+     file paths, and fast test command; `refactorer` runs fast targeted tests
+     only, leaving the single full verification run to Step 3.3.
+3. **Single Full Verification + Layer-Diff Gate:**
+   - Run the repository's full verification script **once**, then call
+     `check_layer_diff` (MCP tool with `repo_path` and `mode`: `vertical`,
+     `adapter`, or `tidy`) or `verify --mode <mode>`. CLI fallback:
 
-    ```sh
-    python3 -B \
-      ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py \
-      --mode <mode>
-    ```
+     ```sh
+     python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py --mode <mode>
+     ```
 
-  - Pass `allow_protected` (or `--allow-protected <path>`) **only** for
-    protected paths the user explicitly approved editing. If the gate fails,
-    halt and resolve the boundary violation or seek user approval before review.
-- Run a read-only `code-reviewer` subagent against `GEMINI.md` (and an
-  `atdd-reviewer` subagent whenever specs, DSL, or driver files changed), then
-  stop and present results once verification passes green.
+   - Pass `allow_protected` **only** for protected paths the user explicitly
+     approved editing. Halt if verification or `check_layer_diff` fails.
+4. **Parallel Review Gate (Supply Diff + Report):**
+   - Capture `git diff` (plus any untracked changed file contents) once and pass
+     both the diff and the `check_layer_diff` report directly in the reviewer
+     prompt(s):
+     - Invoke `code-reviewer` (`Model: "flash"`, or `"inherit"` for complex or
+       security-sensitive diffs) against `GEMINI.md`.
+     - Whenever specs, DSL, or driver files changed, invoke `atdd-reviewer`
+       (`Model: "flash"`, following `atdd-review`) **in parallel** in the same
+       turn.
+   - Stop and present results for human review.

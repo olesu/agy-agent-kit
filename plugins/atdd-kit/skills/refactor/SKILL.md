@@ -28,9 +28,13 @@ layer paths, language/concurrency rules, and test/verify commands.
 
 ## Guardrails
 
-- **Green-to-Green Only:** Run the repository's full verification script before
-  starting, use fast targeted test runs after each small structural change, and
-  re-run the full verification script before the review gate.
+- **Green-to-Green Without Redundant Full Runs:**
+  - Post-green from `implement-spec`: trust the caller's confirmed-green
+    baseline, verify each small structural change with fast targeted tests, and
+    leave the single final full verification run to `implement-spec`.
+  - Standalone `[Tidy]`: run full verification before starting, fast targeted
+    tests after each structural edit, and full verification plus
+    `check_layer_diff` (`mode: "tidy"`) once at the end.
 - **Zero Behavior Change:** Never mix feature work or bug fixes with
   refactoring, and never weaken assertions or edit acceptance specs to make a
   refactor pass.
@@ -39,8 +43,8 @@ layer paths, language/concurrency rules, and test/verify commands.
   transformation with zero behavior change and all existing tests stay green.
 - **Architecture & Hygiene (`GEMINI.md`):** Preserve Hexagonal boundaries,
   strict concurrency rules, boundary error contracts, and minimal DTO decoding.
-- **Review Gate:** Once full verification is green, run the deterministic
-  Layer-Diff Gate (`check_layer_diff` MCP tool or CLI with `mode: "tidy"` /
-  `--mode tidy`) to confirm no protected files were modified, then invoke a
-  read-only `code-reviewer` subagent (and an `atdd-reviewer` subagent if specs,
-  DSL, or driver files changed) before stopping for human review.
+- **Standalone Review Gate:** For standalone `[Tidy]`, once full verification
+  and `check_layer_diff` (`mode: "tidy"`) pass, capture the diff and gate
+  report and pass both directly to `code-reviewer` (`Model: "flash"`, running
+  `atdd-reviewer` with `Model: "flash"` in parallel if specs, DSL, or drivers
+  changed) before stopping for human review.

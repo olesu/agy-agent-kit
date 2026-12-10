@@ -22,16 +22,12 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
 ## Steps
 
 1. **Collect external ATDD documents & git state:**
-   - Call the `collect_atdd_status` MCP tool (from `atdd-kit`) with `repo_path`
-     set to the active workspace root. It reads `.agents/project.json`
-     (`docs_dir`, `todo_file`) automatically when present.
-   - If the MCP server is unavailable, run the CLI fallback inside the sandbox
-     first, retrying with `BypassSandbox: true` only if reading
-     `~/.gemini/config/`, `~/Library/CloudStorage/`, or `git` is blocked:
+   - Call the `collect_atdd_status` MCP tool (`atdd-kit`) with `repo_path` set
+     to the active workspace root (reads `.agents/project.json` automatically).
+     CLI fallback if MCP is unavailable:
 
      ```sh
-     python3 -B \
-       ~/.gemini/config/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
+     python3 -B ~/.gemini/config/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
      ```
 
 2. **Inspect repository specs & referenced files (inside sandbox):**
