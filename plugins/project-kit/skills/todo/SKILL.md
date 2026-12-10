@@ -1,11 +1,11 @@
 ---
 name: todo
 description: >-
-  Reads, adds, updates, or checks off items in the external project TODO
-  checklist configured in `.agents/project.json` (`docs_dir` and optional
-  `todo_file`, defaulting to `todo.md`). Use when the user asks to view
-  open TODOs, record review findings or follow-ups, or mark items completed
-  or obsolete.
+  Reads, adds, updates, or removes completed or obsolete items in the external
+  project TODO checklist configured in `.agents/project.json` (`docs_dir` and
+  optional `todo_file`, defaulting to `todo.md`). Use when the user asks to
+  view open TODOs, record review findings or follow-ups, or remove completed or
+  obsolete items.
 ---
 
 # External Project TODO Checklist
@@ -21,9 +21,10 @@ notes in the git repository.
   `.agents/project.json` (`docs_dir`) and `todo_file` (default `todo.md`).
 - **Read Before Writing:** Always call `read_todo` before modifying the
   checklist so existing items are preserved and duplicates are avoided.
-- **Preserve History:** Do not silently delete open items. Mark completed or
-  obsolete items with `- [x]` and a brief resolution note unless the user
-  explicitly asks to prune them.
+- **Active Items Only:** Keep the checklist strictly to open (`- [ ]`) items so
+  context stays lean. Remove completed or obsolete items instead of keeping
+  `- [x]` history (git history records completed work), and report each removed
+  item briefly in your reply.
 
 ## Steps
 
@@ -41,15 +42,18 @@ notes in the git repository.
      ```
 
 2. **Deduplicate and reconcile:**
-   - Compare new findings or tasks against existing `- [ ]` and `- [x]` items
-     to avoid adding duplicates.
-   - Check whether any existing `- [ ]` item has been resolved or made obsolete
-     by recent changes, and mark it `- [x]` with a concise note.
+   - Compare new findings or tasks against existing `- [ ]` items to avoid
+     adding duplicates.
+   - Remove any existing `- [ ]` (or leftover `- [x]`) items that have been
+     resolved or made obsolete by recent changes, and note each removal for
+     your reply.
 
 3. **Format and save the checklist:**
-   - Format each item as a GitHub-style markdown task (`- [ ]` or `- [x]`)
-     with a bold one-line summary naming the exact file path(s), followed by
-     concise indented sub-bullets describing the concrete change or rationale.
+   - Format each open item as a GitHub-style markdown task (`- [ ]`) with a
+     bold one-line summary naming exact file path(s), followed by concise
+     indented sub-bullets describing the concrete change or rationale.
+   - If no open items remain, keep the H1 heading and a single `(No open TODOs)`
+     line so the file stays non-empty and markdownlint-clean.
    - Wrap lines cleanly (`<= 80` characters) and keep markdownlint-clean
      formatting.
    - Persist via the `save_todo` MCP tool with `repo_path` and `content` (it
@@ -60,5 +64,6 @@ notes in the git repository.
 4. **Verify and report:**
    - Confirm the target path and `URI` returned by `save_todo` (or re-read if
      needed).
-   - Summarize what was read, added, or checked off with a clickable `file://`
+   - Summarize what was read, added, updated, or removed (including concise
+     resolution notes in chat for removed items), with a clickable `file://`
      link to the checklist file.

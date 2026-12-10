@@ -6,6 +6,6 @@
   "suggestedPrompts": [
     "Show open items in the project TODO checklist",
     "Record these follow-ups in the project TODO checklist",
-    "Check off completed items in the project TODO checklist"
+    "Remove completed items from the project TODO checklist"
   ]
 }
