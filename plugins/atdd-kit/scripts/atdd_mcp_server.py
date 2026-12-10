@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 for _rel_path in (
     PLUGIN_ROOT / "lib",
+    PLUGIN_ROOT / "skills" / "implement-spec" / "scripts",
     PLUGIN_ROOT / "skills" / "three-amigos" / "scripts",
     PLUGIN_ROOT / "skills" / "whats-next" / "scripts",
 ):
@@ -28,6 +29,7 @@ from agent_kit_common import (  # noqa: E402
     run_markdownlint,
     to_file_uri,
 )
+import check_layer_diff  # noqa: E402
 import collect_atdd_status  # noqa: E402
 import save_workshop_doc  # noqa: E402
 import snapshot_context  # noqa: E402
@@ -157,6 +159,53 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 },
             },
             "required": ["repo_path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "check_layer_diff",
+        "description": (
+            "Validate git diff file paths against the declared ATDD work-item "
+            "mode (vertical, adapter, tidy) and protected paths."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "repo_path": {
+                    "type": "string",
+                    "description": "Absolute path to the active repository root.",
+                },
+                "mode": {
+                    "type": "string",
+                    "enum": list(check_layer_diff.VALID_MODES),
+                    "description": "Declared work-item mode (vertical, adapter, or tidy).",
+                },
+                "base": {
+                    "type": "string",
+                    "description": "Optional git base ref/commit for diff comparison.",
+                },
+                "staged_only": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Check staged index changes only.",
+                },
+                "allow_protected": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Optional explicit user-approved protected paths or globs."
+                    ),
+                },
+                "files": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Optional explicit repo-relative file paths to evaluate "
+                        "instead of running git."
+                    ),
+                },
+            },
+            "required": ["repo_path", "mode"],
             "additionalProperties": False,
         },
     },
@@ -359,6 +408,63 @@ def _run_collect_atdd_status(
     return _tool_result(body, is_error=False)
 
 
+def _optional_string_list(
+    arguments: Mapping[str, Any], key: str
+) -> tuple[list[str] | None, str | None]:
+    raw = arguments.get(key)
+    if raw is None:
+        return None, None
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        return None, f"Argument '{key}' must be an array of strings."
+    return list(raw), None
+
+
+def _run_check_layer_diff(
+    repo_root: Path,
+    arguments: Mapping[str, Any],
+    *,
+    git_runner: GitRunner,
+) -> dict[str, Any]:
+    mode = arguments.get("mode")
+    if not isinstance(mode, str) or not mode.strip():
+        return _tool_result("Missing required string argument 'mode'.", is_error=True)
+
+    base = arguments.get("base")
+    if base is not None and (not isinstance(base, str) or not base.strip()):
+        return _tool_result(
+            "Argument 'base' must be a non-empty string.", is_error=True
+        )
+
+    staged_only = arguments.get("staged_only", False)
+    if not isinstance(staged_only, bool):
+        return _tool_result(
+            "Argument 'staged_only' must be a boolean.", is_error=True
+        )
+
+    allow_protected, err = _optional_string_list(arguments, "allow_protected")
+    if err is not None:
+        return _tool_result(err, is_error=True)
+
+    files, err = _optional_string_list(arguments, "files")
+    if err is not None:
+        return _tool_result(err, is_error=True)
+
+    report, passed, errors = check_layer_diff.run_layer_diff_gate(
+        repo_root,
+        mode=mode,
+        base=base.strip() if isinstance(base, str) else None,
+        staged_only=staged_only,
+        files=files,
+        allow_protected=allow_protected,
+        git_runner=git_runner,
+    )
+    if errors:
+        error_block = "\n".join(f"ERROR: {item}" for item in errors)
+        combined = f"{report}\n\n{error_block}" if report else error_block
+        return _tool_result(combined, is_error=True)
+    return _tool_result(report, is_error=not passed)
+
+
 def _call_tool(
     name: str,
     arguments: Mapping[str, Any],
@@ -392,6 +498,12 @@ def _call_tool(
                 repo_root,
                 arguments,
                 drive_glob=drive_glob,
+                git_runner=git_runner,
+            )
+        if name == "check_layer_diff":
+            return _run_check_layer_diff(
+                repo_root,
+                arguments,
                 git_runner=git_runner,
             )
     except ValueError as exc:

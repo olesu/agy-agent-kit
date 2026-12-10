@@ -9,21 +9,23 @@ readonly XCODE_PROJECT="YourApp.xcodeproj"
 readonly XCODE_SCHEME="YourApp"
 readonly XCODE_DESTINATION="platform=macOS"
 readonly SANDBOX_CACHE_PREFIX="/tmp/swift-verify"
+readonly LAYER_DIFF_GATE="${LAYER_DIFF_GATE:-$HOME/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py}"
 
-parse_fast_mode() {
-  if [[ $# -gt 1 ]]; then
-    printf 'Usage: %s [--fast]\n' "$SCRIPT_NAME" >&2
-    exit 2
-  fi
-  case "${1:-}" in
-    "")
-      printf 'false\n'
-      ;;
-    --fast)
-      printf 'true\n'
+usage() {
+  printf 'Usage: %s [--fast] [--mode vertical|adapter|tidy] [--allow-protected <path>]...\n' \
+    "$SCRIPT_NAME" >&2
+  exit 2
+}
+
+validate_mode() {
+  local mode="$1"
+  case "$mode" in
+    vertical|adapter|tidy)
+      return 0
       ;;
     *)
-      printf 'Usage: %s [--fast]\n' "$SCRIPT_NAME" >&2
+      printf 'ERROR: Invalid --mode '\''%s'\'' (expected vertical, adapter, or tidy)\n' \
+        "$mode" >&2
       exit 2
       ;;
   esac
@@ -45,6 +47,22 @@ verify_project_paths() {
       exit 1
     fi
   done
+}
+
+verify_layer_diff() {
+  local mode="$1"
+  shift
+  [[ -n "$mode" ]] || return 0
+  if [[ ! -f "$LAYER_DIFF_GATE" ]]; then
+    printf 'ERROR: Layer-Diff Gate script not found: %s\n' "$LAYER_DIFF_GATE" >&2
+    exit 1
+  fi
+  local -a cmd=(python3 -B "$LAYER_DIFF_GATE" --mode "$mode" --repo .)
+  local pattern
+  for pattern in "$@"; do
+    cmd+=(--allow-protected "$pattern")
+  done
+  "${cmd[@]}"
 }
 
 verify_xcode_project() {
@@ -91,9 +109,44 @@ run_xcode_build() {
 }
 
 main() {
-  local fast_mode
+  local fast_mode="false"
+  local mode="${ATDD_MODE:-}"
+  local has_allow_protected="false"
+  local -a allow_args=()
   local sandboxed="false"
-  fast_mode="$(parse_fast_mode "$@")"
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --fast)
+        fast_mode="true"
+        shift
+        ;;
+      --mode)
+        [[ $# -ge 2 ]] || usage
+        mode="$2"
+        validate_mode "$mode"
+        shift 2
+        ;;
+      --allow-protected)
+        [[ $# -ge 2 ]] || usage
+        allow_args+=("$2")
+        has_allow_protected="true"
+        shift 2
+        ;;
+      *)
+        usage
+        ;;
+    esac
+  done
+
+  if [[ "$has_allow_protected" == "true" && -z "$mode" ]]; then
+    printf 'ERROR: --allow-protected requires --mode\n' >&2
+    exit 2
+  fi
+  if [[ -n "$mode" ]]; then
+    validate_mode "$mode"
+  fi
+
   if is_sandboxed; then
     sandboxed="true"
     export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
@@ -101,6 +154,7 @@ main() {
   swiftlint lint --strict
   markdownlint-cli2 .
   verify_project_paths
+  verify_layer_diff "$mode" ${allow_args[@]+"${allow_args[@]}"}
   verify_xcode_project "$fast_mode"
   run_swift_tests "$sandboxed"
   run_xcode_build "$fast_mode"

@@ -82,7 +82,13 @@ class AtddMcpServerTests(unittest.TestCase):
         assert list_resp is not None
         names = [t["name"] for t in list_resp["result"]["tools"]]
         self.assertEqual(
-            names, ["snapshot_context", "save_workshop_doc", "collect_atdd_status"]
+            names,
+            [
+                "snapshot_context",
+                "save_workshop_doc",
+                "collect_atdd_status",
+                "check_layer_diff",
+            ],
         )
 
         unknown_method = atdd_mcp_server.handle_message(
@@ -280,6 +286,133 @@ class AtddMcpServerTests(unittest.TestCase):
             assert missing_repo is not None
             self.assertTrue(missing_repo["result"]["isError"])
 
+            # 4. check_layer_diff pass, out-of-mode block, protected block, and approval
+            def fake_gate_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
+                if args == ["diff", "--no-renames", "--name-only"]:
+                    return (0, "Sources/Domain/Credit.swift\n", "")
+                if args == ["diff", "--cached", "--no-renames", "--name-only"]:
+                    return (0, "", "")
+                if args == ["ls-files", "--others", "--exclude-standard"]:
+                    return (0, "", "")
+                return (1, "", "unexpected")
+
+            gate_pass = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 18,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "vertical",
+                        },
+                    },
+                },
+                git_runner=fake_gate_git,
+            )
+            assert gate_pass is not None
+            self.assertFalse(gate_pass["result"]["isError"])
+            self.assertIn("Status: PASS", gate_pass["result"]["content"][0]["text"])
+
+            gate_out_of_mode = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 19,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "vertical",
+                            "files": ["Sources/Adapters/HttpCreditClient.swift"],
+                        },
+                    },
+                }
+            )
+            assert gate_out_of_mode is not None
+            self.assertTrue(gate_out_of_mode["result"]["isError"])
+            self.assertIn(
+                "OUT-OF-MODE:", gate_out_of_mode["result"]["content"][0]["text"]
+            )
+
+            gate_protected = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 20,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "tidy",
+                            "files": ["Tests/Specs/CreditSpecs.swift"],
+                        },
+                    },
+                }
+            )
+            assert gate_protected is not None
+            self.assertTrue(gate_protected["result"]["isError"])
+            self.assertIn(
+                "PROTECTED:", gate_protected["result"]["content"][0]["text"]
+            )
+
+            gate_approved = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 21,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "tidy",
+                            "files": ["Tests/Specs/CreditSpecs.swift"],
+                            "allow_protected": ["Tests/Specs/CreditSpecs.swift"],
+                        },
+                    },
+                }
+            )
+            assert gate_approved is not None
+            self.assertFalse(gate_approved["result"]["isError"])
+            self.assertIn("Status: PASS", gate_approved["result"]["content"][0]["text"])
+
+            gate_bad_mode = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 22,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "invalid-mode",
+                            "files": [],
+                        },
+                    },
+                }
+            )
+            assert gate_bad_mode is not None
+            self.assertTrue(gate_bad_mode["result"]["isError"])
+
+            gate_bad_arg = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 23,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "check_layer_diff",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "mode": "vertical",
+                            "staged_only": "yes",
+                        },
+                    },
+                }
+            )
+            assert gate_bad_arg is not None
+            self.assertTrue(gate_bad_arg["result"]["isError"])
+
     def test_stdio_subprocess_isolated_plugin_and_zero_pycache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -343,7 +476,7 @@ class AtddMcpServerTests(unittest.TestCase):
             self.assertEqual(lines[0]["error"]["code"], -32700)
             self.assertEqual(lines[1]["id"], 1)
             self.assertEqual(lines[2]["id"], 2)
-            self.assertEqual(len(lines[2]["result"]["tools"]), 3)
+            self.assertEqual(len(lines[2]["result"]["tools"]), 4)
             self.assertEqual(lines[3]["id"], 3)
             self.assertFalse(lines[3]["result"]["isError"])
             self.assertIn("Sources/Domain/Item.swift", lines[3]["result"]["content"][0]["text"])
@@ -354,6 +487,7 @@ class AtddMcpServerTests(unittest.TestCase):
     def test_executable_script_hygiene(self) -> None:
         scripts = [
             PLUGIN_ROOT / "scripts" / "atdd_mcp_server.py",
+            PLUGIN_ROOT / "skills" / "implement-spec" / "scripts" / "check_layer_diff.py",
             PLUGIN_ROOT / "skills" / "three-amigos" / "scripts" / "snapshot_context.py",
             PLUGIN_ROOT / "skills" / "three-amigos" / "scripts" / "save_workshop_doc.py",
             PLUGIN_ROOT / "skills" / "whats-next" / "scripts" / "collect_atdd_status.py",

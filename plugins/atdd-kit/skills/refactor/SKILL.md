@@ -39,6 +39,8 @@ layer paths, language/concurrency rules, and test/verify commands.
   transformation with zero behavior change and all existing tests stay green.
 - **Architecture & Hygiene (`GEMINI.md`):** Preserve Hexagonal boundaries,
   strict concurrency rules, boundary error contracts, and minimal DTO decoding.
-- **Review Gate:** Once full verification is green, invoke a read-only
-  `code-reviewer` subagent (and an `atdd-reviewer` subagent if specs, DSL, or
-  driver files changed) before stopping for human review.
+- **Review Gate:** Once full verification is green, run the deterministic
+  Layer-Diff Gate (`check_layer_diff` MCP tool or CLI with `mode: "tidy"` /
+  `--mode tidy`) to confirm no protected files were modified, then invoke a
+  read-only `code-reviewer` subagent (and an `atdd-reviewer` subagent if specs,
+  DSL, or driver files changed) before stopping for human review.

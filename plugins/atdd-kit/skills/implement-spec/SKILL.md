@@ -119,10 +119,12 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
     green internal increment (e.g., `refactor(...)` prep -> `feat(domain)` pure
     core + unit tests -> `feat(...)` wiring + green acceptance spec). Keep the
     not-yet-passing acceptance spec unstaged during intermediate commits, stage
-    explicit file paths only, verify each intermediate commit compiles and
-    passes targeted unit/existing tests, and run the full verification script,
-    `refactorer`, and `code-reviewer`/`atdd-reviewer` gates on the final green
-    wiring commit before presenting the commit log for review.
+    explicit file paths only, run the Layer-Diff Gate with `staged_only: true`
+    (or `--staged`) to verify staged boundaries, confirm each intermediate
+    commit compiles and passes targeted unit/existing tests, and run the full
+    verification script, `refactorer`, Layer-Diff Gate, and
+    `code-reviewer`/`atdd-reviewer` gates on the final green wiring commit before
+    presenting the commit log for review.
 - **`[Adapter Integration]` Entry Check:** Confirm a user-authored or
   user-approved failing mocked-boundary integration test exists before editing
   adapter production code; if missing, draft the test and pause for user
@@ -139,12 +141,29 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
   or UI component (or preserve green tests with zero behavior change for
   `[Tidy]`).
 
-### Step 3: Verify, Refactor, Review, and Stop for Human Review
+### Step 3: Verify, Refactor, Layer-Diff Gate, Review, and Stop
 
 - Run the repository's fast test command for the inner loop, then run the full
   verification script from `GEMINI.md`.
 - Once green, invoke the `refactorer` subagent (following the `refactor` skill)
   on the changed files and re-run the verification script.
+- Run the deterministic **Layer-Diff Gate** before invoking reviewers:
+  - Call the `check_layer_diff` MCP tool (from `atdd-kit`) with `repo_path`
+    and `mode` (`vertical`, `adapter`, or `tidy`), or pass `--mode <mode>` to
+    the verification script (`verify --mode <mode>`).
+  - If the MCP server is unavailable, run the CLI fallback inside the sandbox
+    (retrying with `BypassSandbox: true` only if `~/.gemini/config/` or `git` is
+    blocked):
+
+    ```sh
+    python3 -B \
+      ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py \
+      --mode <mode>
+    ```
+
+  - Pass `allow_protected` (or `--allow-protected <path>`) **only** for
+    protected paths the user explicitly approved editing. If the gate fails,
+    halt and resolve the boundary violation or seek user approval before review.
 - Run a read-only `code-reviewer` subagent against `GEMINI.md` (and an
   `atdd-reviewer` subagent whenever specs, DSL, or driver files changed), then
   stop and present results once verification passes green.

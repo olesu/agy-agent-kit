@@ -73,8 +73,9 @@ python3 -B scripts/verify.py
 - **ATDD Plugin (`plugins/atdd-kit`):** Self-contained for both `install.py` and
   standalone `agy plugin install`. Its bundled stdio MCP server (`mcp_config.json`
   -> `scripts/atdd_mcp_server.py`) runs `snapshot_context`, `save_workshop_doc`,
-  and `collect_atdd_status` outside the terminal sandbox with `-B` and
-  `PYTHONDONTWRITEBYTECODE=1` so `${PLUGIN_ROOT}` stays clean and read-only.
+  `collect_atdd_status`, and `check_layer_diff` outside the terminal sandbox
+  with `-B` and `PYTHONDONTWRITEBYTECODE=1` so `${PLUGIN_ROOT}` stays clean and
+  read-only.
 
 - **Project Plugin (`plugins/project-kit`):** Self-contained for both
   `install.py` and standalone `agy plugin install`. Its bundled stdio MCP
@@ -109,7 +110,32 @@ python3 -B scripts/verify.py
      "sources_dir": "Sources",
      "required_layers": ["Domain/"],
      "snapshot_profile": "swift-hexagonal",
-     "blocked_commit_globs": ["*-todo.md", "three-amigos-*.md"]
+     "blocked_commit_globs": ["*-todo.md", "three-amigos-*.md"],
+     "layer_diff_gate": {
+       "layers": {
+         "specs": ["Tests/Specs/**"],
+         "dsl": ["Tests/Dsl/**"],
+         "driver": ["Tests/Driver/**"],
+         "domain": ["Sources/Domain/**"],
+         "adapters": ["Sources/Adapters/**"],
+         "ui": ["Sources/UI/**"],
+         "composition": ["Sources/*"],
+         "adapter_tests": ["Tests/AdapterTests/**", "Tests/IntegrationTests/**"],
+         "unit_tests": ["Tests/UnitTests/**", "Tests/DomainTests/**", "Tests/UITests/**"]
+       },
+       "modes": {
+         "vertical": ["dsl", "driver", "domain", "ui", "composition", "unit_tests"],
+         "adapter": ["adapters", "composition", "adapter_tests", "unit_tests"],
+         "tidy": ["dsl", "driver", "domain", "adapters", "ui", "composition", "unit_tests", "adapter_tests"]
+       },
+       "protected_paths": [
+         "Tests/Specs/**",
+         ".swiftlint.yml",
+         ".markdownlint.json",
+         ".agents/project.json",
+         "scripts/verify.sh"
+       ]
+     }
    }
    ```
 

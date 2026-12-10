@@ -10,6 +10,9 @@ and external ATDD documentation directories.
   without explicit user approval.
 - Never edit or weaken lint configs or verification scripts without explicit
   user approval.
+- Enforce the deterministic Layer-Diff Gate (`check_layer_diff` or
+  `verify --mode <vertical|adapter|tidy>`) before review so out-of-mode layer
+  edits and unapproved protected-path edits are blocked.
 - Treat failing acceptance specs and lint/verification checks as the contract to
   fulfill.
 
@@ -94,7 +97,8 @@ When implementing features or fixing failing acceptance specs:
 5. **Refactor on every red-to-green transition:** Once green, invoke the
    `refactorer` subagent following the `refactor` skill on the changed files,
    then re-run the verification command.
-6. **Mandatory review gate (every time):** Before stopping for human review,
-   invoke a read-only `code-reviewer` subagent against `GEMINI.md`. Whenever
-   acceptance specs, DSL, or driver files changed, also invoke a read-only
-   `atdd-reviewer` subagent following the `atdd-review` skill.
+6. **Layer-Diff Gate & mandatory review gate (every time):** Run
+   `check_layer_diff` (or `verify --mode <vertical|adapter|tidy>`) and verify
+   it passes before invoking a read-only `code-reviewer` subagent against
+   `GEMINI.md`. Whenever acceptance specs, DSL, or driver files changed, also
+   invoke a read-only `atdd-reviewer` subagent following the `atdd-review` skill.
