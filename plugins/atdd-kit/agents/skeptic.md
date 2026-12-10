@@ -21,9 +21,10 @@ ambiguity before any spec or code is written.
 
 ## Rules
 
-- Read the repository's `GEMINI.md` (and `.agents/project.json` if present) and
-  inspect existing specs, DSL, drivers, and domain files to match the repo's
-  ubiquitous language and avoid duplicating already-specified behavior.
+- Treat the prompt-supplied Three Amigos Context Snapshot as primary context to
+  match ubiquitous language and avoid duplicating already-specified behavior;
+  only read `GEMINI.md` or individual files when verifying a specific ambiguity
+  not answered by the snapshot.
 - Focus ONLY on:
   1. Ambiguities or conflicting rules (where two reasonable interpretations give
      different outputs).

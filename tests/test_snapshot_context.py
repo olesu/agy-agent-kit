@@ -181,6 +181,63 @@ class SnapshotContextTests(unittest.TestCase):
         self.assertIn("# Three Amigos Context Snapshot", stdout.getvalue())
         self.assertNotIn("Existing Drive Workshops", stdout.getvalue())
 
+    def test_recursive_rglob_scans_nested_layers_without_duplicating_composition_root(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Tests" / "Specs" / "Sub").mkdir(parents=True)
+            (root / "Tests" / "Dsl" / "Sub").mkdir(parents=True)
+            (root / "Tests" / "Driver").mkdir(parents=True)
+            (root / "Sources" / "Domain" / "Sub").mkdir(parents=True)
+            (root / "Sources" / "Domain" / ".hidden").mkdir(parents=True)
+            (root / "Sources" / "Adapters" / "Sub").mkdir(parents=True)
+            (root / "Sources" / "UI" / "Sub").mkdir(parents=True)
+
+            (root / "Tests" / "Specs" / "Sub" / "NestedSpecs.swift").write_text(
+                '@Suite("Nested")\nstruct NestedSpecs {\n'
+                '    @Test("Nested works")\n    func nestedWorks() {}\n}\n',
+                encoding="utf-8",
+            )
+            (root / "Tests" / "Dsl" / "Sub" / "NestedDSL.swift").write_text(
+                "public struct NestedDSL {\n"
+                "    public func doNested() {}\n}\n",
+                encoding="utf-8",
+            )
+            (root / "Sources" / "Domain" / "Sub" / "DomainItem.swift").write_text(
+                "public struct DomainItem {}\n", encoding="utf-8"
+            )
+            (root / "Sources" / "Domain" / ".hidden" / "Ignored.swift").write_text(
+                "public struct Ignored {}\n", encoding="utf-8"
+            )
+            (root / "Sources" / "Adapters" / "Sub" / "AdapterItem.swift").write_text(
+                "public struct AdapterItem {}\n", encoding="utf-8"
+            )
+            (root / "Sources" / "UI" / "Sub" / "NestedView.swift").write_text(
+                "public struct NestedView {}\n", encoding="utf-8"
+            )
+            (root / "Sources" / "AppComposition.swift").write_text(
+                "public struct AppComposition {}\n", encoding="utf-8"
+            )
+
+            snapshot, errors = snapshot_context.build_snapshot(
+                root, profile="swift-hexagonal", include_drive=False
+            )
+
+        self.assertEqual(errors, [])
+        self.assertIn("Tests/Specs/Sub/NestedSpecs.swift", snapshot)
+        self.assertIn("Tests/Dsl/Sub/NestedDSL.swift", snapshot)
+        self.assertIn("Sources/Domain/Sub/DomainItem.swift", snapshot)
+        self.assertIn("Sources/Adapters/Sub/AdapterItem.swift", snapshot)
+        self.assertIn("Sources/UI/Sub/NestedView.swift", snapshot)
+        self.assertNotIn("Ignored.swift", snapshot)
+
+        comp_section = snapshot.split("### Composition Root (`Sources/`)", 1)[1]
+        self.assertIn("Sources/AppComposition.swift", comp_section)
+        self.assertNotIn("DomainItem.swift", comp_section)
+        self.assertNotIn("AdapterItem.swift", comp_section)
+        self.assertNotIn("NestedView.swift", comp_section)
+
 
 if __name__ == "__main__":
     unittest.main()

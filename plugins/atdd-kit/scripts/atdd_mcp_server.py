@@ -69,6 +69,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Optional explicit external ATDD docs folder override.",
                 },
+                "include_completed": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Include full bodies of completed workshops and "
+                        "*-done/archive files instead of 1-line summaries."
+                    ),
+                },
             },
             "required": ["repo_path"],
             "additionalProperties": False,
@@ -156,6 +164,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "drive_dir": {
                     "type": "string",
                     "description": "Optional explicit external ATDD docs folder override.",
+                },
+                "include_completed": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Include full bodies of completed workshops and "
+                        "*-done/archive files instead of 1-line summaries."
+                    ),
                 },
             },
             "required": ["repo_path"],
@@ -374,12 +390,19 @@ def _run_collect_atdd_status(
             is_error=True,
         )
 
+    include_completed = arguments.get("include_completed", False)
+    if not isinstance(include_completed, bool):
+        return _tool_result(
+            "Argument 'include_completed' must be a boolean.", is_error=True
+        )
+
     drive_dir, err = _optional_drive_dir(arguments)
     if err is not None:
         return _tool_result(err, is_error=True)
 
     all_lines: list[str] = []
     all_errors: list[str] = []
+    config: dict[str, Any] = {}
 
     if not git_only:
         config = load_repo_config(repo_root)
@@ -389,6 +412,7 @@ def _run_collect_atdd_status(
             repo_root=repo_root,
             repo_config=config,
             git_runner=git_runner,
+            include_completed=include_completed,
         )
         all_lines.extend(drive_lines)
         all_errors.extend(drive_errors)
@@ -399,6 +423,11 @@ def _run_collect_atdd_status(
         )
         all_lines.extend(git_lines)
         all_errors.extend(git_errors)
+
+    if not drive_only and not git_only:
+        all_lines.extend(
+            collect_atdd_status.collect_spec_index(repo_root, repo_config=config)
+        )
 
     body = "\n".join(all_lines)
     if all_errors:

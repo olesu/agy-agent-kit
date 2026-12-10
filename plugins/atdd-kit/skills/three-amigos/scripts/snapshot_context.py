@@ -102,6 +102,19 @@ def _collect_func_signature(lines: list[str], start_idx: int) -> tuple[str, int]
     return _normalize_signature(" ".join(parts)), len(lines) - 1
 
 
+def _rglob_swift(directory: Path) -> list[Path]:
+    """Return sorted .swift files recursively, skipping hidden subtrees."""
+    return sorted(
+        path
+        for path in directory.rglob("*.swift")
+        if path.is_file()
+        and not any(
+            part.startswith(".")
+            for part in path.relative_to(directory).parts
+        )
+    )
+
+
 def extract_specs(
     repo_root: Path, specs_rel: str = "Tests/Specs"
 ) -> list[str]:
@@ -111,7 +124,7 @@ def extract_specs(
         return [f"({specs_rel} directory not found)"]
 
     lines: list[str] = []
-    for path in sorted(specs_dir.glob("*.swift")):
+    for path in _rglob_swift(specs_dir):
         text = path.read_text(encoding="utf-8")
         file_lines = text.splitlines()
         suite_match = SUITE_RE.search(text)
@@ -149,7 +162,7 @@ def extract_dsl_surface(
         return [f"({dsl_rel} directory not found)"]
 
     lines: list[str] = []
-    for path in sorted(dsl_dir.glob("*.swift")):
+    for path in _rglob_swift(dsl_dir):
         file_lines = path.read_text(encoding="utf-8").splitlines()
         rel = path.relative_to(repo_root).as_posix()
         current_dsl: str | None = None
@@ -397,19 +410,19 @@ def extract_sources_map(
     sections = [
         (
             f"Domain (`{sources_rel}/Domain/`)",
-            sorted((sources_dir / "Domain").glob("*.swift"))
+            _rglob_swift(sources_dir / "Domain")
             if (sources_dir / "Domain").is_dir()
             else [],
         ),
         (
             f"Adapters (`{sources_rel}/Adapters/`)",
-            sorted((sources_dir / "Adapters").glob("*.swift"))
+            _rglob_swift(sources_dir / "Adapters")
             if (sources_dir / "Adapters").is_dir()
             else [],
         ),
         (
             f"UI (`{sources_rel}/UI/`)",
-            sorted((sources_dir / "UI").glob("*.swift"))
+            _rglob_swift(sources_dir / "UI")
             if (sources_dir / "UI").is_dir()
             else [],
         ),

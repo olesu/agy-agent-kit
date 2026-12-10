@@ -57,15 +57,15 @@ synthesizing for the Business Amigo:
    clarifying question *only* if the core intent is completely missing;
    otherwise start immediately.
 3. **Shaper's Opening:** Invoke `shaper` (`invoke_subagent` with `TypeName:
-   "shaper"`, `Model: "flash"`) with the user's idea and the context snapshot.
-   It inspects relevant files and returns an ordered, tagged **Slice Sequence**
-   (one conceptual unit per slice, no compound "and"), happy-path table, and
-   Hexagonal placement.
+   "shaper"`, `Model: "flash"`) with the user's idea and the context snapshot,
+   instructing it to treat the snapshot as primary context before reading
+   files. It returns an ordered, tagged **Slice Sequence** (one conceptual unit
+   per slice, no compound "and"), happy-path table, and Hexagonal placement.
 4. **Skeptic's Challenge:** Invoke `skeptic` (`invoke_subagent` with `TypeName:
    "skeptic"`, `Model: "flash"`) with the user's idea, the context snapshot,
-   **and** `shaper`'s proposal. It returns tagged `[Blocker]`, `[Split?]`, and
-   `[Defer?]` challenges with concrete counter-examples, split proposals, or
-   options.
+   **and** `shaper`'s proposal, instructing it to treat the snapshot as primary
+   context before reading files. It returns tagged `[Blocker]`, `[Split?]`,
+   and `[Defer?]` challenges with concrete counter-examples or split proposals.
 5. **Shaper's Rebuttal (1 turn only):** Message `shaper` (`send_message`)
    with `skeptic`'s challenges. `shaper` responds concisely with what to absorb,
    what to simplify via a constraint, and what remains an open Business

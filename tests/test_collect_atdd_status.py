@@ -84,8 +84,8 @@ class CollectAtddStatusTests(unittest.TestCase):
                 return (0, " M GEMINI.md", "")
             if args == ["stash", "list"]:
                 return (0, "stash@{0}: WIP on main: spec 1", "")
-            if args == ["stash", "show", "-p", "stash@{0}"]:
-                return (0, "diff --git a/Spec1.swift b/Spec1.swift", "")
+            if args == ["stash", "show", "--stat", "stash@{0}"]:
+                return (0, " Spec1.swift | 12 +++++++-----", "")
             raise AssertionError(f"Unexpected git args: {args}")
 
         lines, errors = collect_atdd_status.collect_git_state(
@@ -95,12 +95,127 @@ class CollectAtddStatusTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(
             calls,
-            [["status", "-s"], ["stash", "list"], ["stash", "show", "-p", "stash@{0}"]],
+            [["status", "-s"], ["stash", "list"], ["stash", "show", "--stat", "stash@{0}"]],
         )
         joined = "\n".join(lines)
         self.assertIn("M GEMINI.md", joined)
         self.assertIn("--- stash@{0} ---", joined)
         self.assertIn("Spec1.swift", joined)
+
+    def test_collect_drive_docs_summarizes_completed_and_archived_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            atdd_dir = root / "ATDD"
+            (repo / ".agents").mkdir(parents=True)
+            atdd_dir.mkdir(parents=True)
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"docs_dir": str(atdd_dir)}),
+                encoding="utf-8",
+            )
+
+            (atdd_dir / "todo.md").write_text("- [ ] Open TODO\n", encoding="utf-8")
+            (atdd_dir / "backlog-done.md").write_text(
+                "# Old Backlog\nFull old body\n", encoding="utf-8"
+            )
+            (atdd_dir / "archive-notes.md").write_text(
+                "# Archived Notes\nSecret archive detail\n", encoding="utf-8"
+            )
+            (atdd_dir / "three-amigos-finished.md").write_text(
+                "# Finished Workshop\n- [x] Slice 1\n- [x] Slice 2\n",
+                encoding="utf-8",
+            )
+            (atdd_dir / "three-amigos-status-completed.md").write_text(
+                "# Status Done Workshop\nStatus: Completed\nBody detail\n",
+                encoding="utf-8",
+            )
+            (atdd_dir / "three-amigos-active.md").write_text(
+                "# Active Workshop\n- [x] Slice 1\n- [ ] Slice 2\n",
+                encoding="utf-8",
+            )
+            (atdd_dir / "three-amigos-table.md").write_text(
+                "# Table Workshop\n| # | Scenario |\n|---|---|\n",
+                encoding="utf-8",
+            )
+
+            lines, errors = collect_atdd_status.collect_drive_docs(
+                drive_dir=atdd_dir, repo_root=repo
+            )
+            self.assertEqual(errors, [])
+            joined = "\n".join(lines)
+            self.assertIn("Open TODO", joined)
+            self.assertIn("Slice 2", joined)
+            self.assertIn("Table Workshop", joined)
+            self.assertIn("=== COMPLETED / ARCHIVED ATDD DOCS (SUMMARIZED) ===", joined)
+            self.assertIn("`backlog-done.md` — Old Backlog (archived filename)", joined)
+            self.assertIn("`archive-notes.md` — Archived Notes (archived filename)", joined)
+            self.assertIn(
+                "`three-amigos-finished.md` — Finished Workshop (completed: 2/2 checklist items checked)",
+                joined,
+            )
+            self.assertIn(
+                "`three-amigos-status-completed.md` — Status Done Workshop (completed status)",
+                joined,
+            )
+            self.assertNotIn("Full old body", joined)
+            self.assertNotIn("Secret archive detail", joined)
+            self.assertNotIn("Body detail", joined)
+
+            full_lines, full_errors = collect_atdd_status.collect_drive_docs(
+                drive_dir=atdd_dir, repo_root=repo, include_completed=True
+            )
+            self.assertEqual(full_errors, [])
+            full_joined = "\n".join(full_lines)
+            self.assertNotIn("SUMMARIZED", full_joined)
+            self.assertIn("Full old body", full_joined)
+            self.assertIn("Body detail", full_joined)
+
+    def test_collect_spec_index_extracts_nested_swift_specs_and_generic_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "swift-repo"
+            atdd_dir = root / "ATDD"
+            (repo / ".agents").mkdir(parents=True)
+            (repo / "Tests" / "Specs" / "Auth").mkdir(parents=True)
+            atdd_dir.mkdir(parents=True)
+            (atdd_dir / "todo.md").write_text("- [ ] Open\n", encoding="utf-8")
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"docs_dir": str(atdd_dir), "snapshot_profile": "swift-hexagonal"}),
+                encoding="utf-8",
+            )
+            (repo / "Tests" / "Specs" / "Auth" / "LoginSpecs.swift").write_text(
+                '@Suite("Auth: Login")\nstruct LoginSpecs {\n'
+                '    @Test("User logs in")\n    func logsIn() async {}\n}\n',
+                encoding="utf-8",
+            )
+
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                code = collect_atdd_status.main(
+                    ["--repo", str(repo)],
+                    git_runner=lambda args, _cwd: (0, "", ""),
+                )
+            self.assertEqual(code, 0, msg=stderr.getvalue())
+            out = stdout.getvalue()
+            self.assertIn("=== SPEC INDEX (Tests/Specs/) ===", out)
+            self.assertIn("Tests/Specs/Auth/LoginSpecs.swift", out)
+            self.assertIn('@Suite("Auth: Login")', out)
+            self.assertIn('`logsIn()`: "User logs in"', out)
+
+            generic_repo = root / "generic-repo"
+            (generic_repo / "specs" / "sub").mkdir(parents=True)
+            (generic_repo / ".agents").mkdir(parents=True)
+            (generic_repo / ".agents" / "project.json").write_text(
+                json.dumps({"specs_dir": "specs", "snapshot_profile": "generic"}),
+                encoding="utf-8",
+            )
+            (generic_repo / "specs" / "sub" / "checkout.spec.ts").write_text(
+                "// spec\n", encoding="utf-8"
+            )
+            generic_index = "\n".join(collect_atdd_status.collect_spec_index(generic_repo))
+            self.assertIn("=== SPEC INDEX (specs/) ===", generic_index)
+            self.assertIn("specs/sub/checkout.spec.ts", generic_index)
 
     def test_main_returns_exit_code_1_on_missing_drive_and_git_failure(self) -> None:
         def failing_git(args: list[str], cwd: Path) -> tuple[int, str, str]:

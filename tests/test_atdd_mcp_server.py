@@ -252,6 +252,25 @@ class AtddMcpServerTests(unittest.TestCase):
             self.assertIn("atdd-todo.md", status_text)
             self.assertIn("three-amigos-refresh-credit.md", status_text)
             self.assertIn("Credit.swift", status_text)
+            self.assertIn("=== SPEC INDEX (Tests/Specs/) ===", status_text)
+            self.assertIn('@Suite("Credit")', status_text)
+
+            bad_include_completed = atdd_mcp_server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 24,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "collect_atdd_status",
+                        "arguments": {
+                            "repo_path": str(repo),
+                            "include_completed": "yes",
+                        },
+                    },
+                }
+            )
+            assert bad_include_completed is not None
+            self.assertTrue(bad_include_completed["result"]["isError"])
 
             # Mutually exclusive flags and missing repo_path return tool errors
             excl_resp = atdd_mcp_server.handle_message(

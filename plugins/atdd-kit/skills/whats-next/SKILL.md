@@ -30,11 +30,11 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
      python3 -B ~/.gemini/config/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
      ```
 
-2. **Inspect repository specs & referenced files (inside sandbox):**
-   - Locate the specs, DSL, and driver paths from `.agents/project.json` or
-     `GEMINI.md` (defaulting to `Tests/Specs/`, `Tests/Dsl/`, `Tests/Driver/`).
-   - Read spec files in parallel with `read_file` to see which scenarios are
-     already implemented.
+2. **Inspect repository specs & referenced files (only as needed):**
+   - Treat the compact `@Suite`/`@Test` spec index returned by
+     `collect_atdd_status` as the primary spec baseline instead of reading every
+     spec file in full. Only call `read_file` on individual spec files when
+     verifying ambiguous details not shown in the index.
    - Read any workspace files referenced by unchecked (`- [ ]`) items in the
      configured TODO checklist (`todo_file` in `.agents/project.json`,
      defaulting to `todo.md`) to verify whether each item or sub-item is still
