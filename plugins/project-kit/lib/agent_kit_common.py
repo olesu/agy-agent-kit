@@ -207,6 +207,7 @@ def run_markdownlint(path: Path) -> tuple[int, str]:
         return 0, ""
     proc = subprocess.run(
         [binary, str(path)],
+        cwd=path.parent,
         text=True,
         capture_output=True,
         check=False,

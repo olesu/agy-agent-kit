@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -176,6 +177,36 @@ class AgentKitCommonTests(unittest.TestCase):
         self.assertGreaterEqual(len(plugin_libs), 2)
         for plugin_lib in plugin_libs:
             self.assertEqual(root_lib, plugin_lib.read_bytes(), msg=str(plugin_lib))
+
+    def test_run_markdownlint_uses_path_parent_as_cwd(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            docs_dir = root / "docs"
+            docs_dir.mkdir()
+            target = docs_dir / "note.md"
+            target.write_text("# Note\n", encoding="utf-8")
+
+            fake_bin = root / "markdownlint-cli2"
+            fake_bin.write_text('#!/bin/sh\npwd\necho "$1"\n', encoding="utf-8")
+            fake_bin.chmod(0o755)
+
+            with mock.patch.object(
+                common, "resolve_markdownlint_binary", return_value=str(fake_bin)
+            ):
+                code, output = common.run_markdownlint(target)
+
+            self.assertEqual(code, 0)
+            lines = output.splitlines()
+            self.assertEqual(lines[0], str(docs_dir.resolve()))
+            self.assertEqual(lines[1], str(target))
+
+            with mock.patch.object(
+                common, "resolve_markdownlint_binary", return_value=None
+            ):
+                missing_code, missing_output = common.run_markdownlint(target)
+
+            self.assertEqual(missing_code, 0)
+            self.assertEqual(missing_output, "")
 
 
 if __name__ == "__main__":
