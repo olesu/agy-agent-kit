@@ -285,6 +285,11 @@ def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
         )
 
     modes = dict(defaults.modes)
+    if custom_layers_provided:
+        modes = {
+            mode_name: tuple(name for name in allowed if name in layers)
+            for mode_name, allowed in modes.items()
+        }
     if "modes" in raw_gate and raw_gate["modes"] is not None:
         raw_modes = raw_gate["modes"]
         if not isinstance(raw_modes, dict):
@@ -308,12 +313,7 @@ def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
                     f"layer_diff_gate.modes['{mode_key}'] references unknown layer(s): {unknown}"
                 )
             parsed_modes[norm_mode] = resolved_names
-        modes = parsed_modes
-    elif custom_layers_provided:
-        modes = {
-            mode_name: tuple(name for name in allowed if name in layers)
-            for mode_name, allowed in modes.items()
-        }
+        modes.update(parsed_modes)
 
     return GateConfig(layers=layers, modes=modes, protected_paths=protected_paths)
 
@@ -459,18 +459,40 @@ def collect_changed_files(
 ) -> tuple[list[str], list[str]]:
     """Collect changed and untracked repository files using `--no-renames`."""
     queries: list[list[str]] = []
+    if base is not None:
+        clean_base = base.strip()
+        if clean_base.startswith("-"):
+            raise ValueError(
+                f"Invalid git base ref '{base}': must not start with '-'."
+            )
+        base = clean_base
+
     if base:
         if staged_only:
-            queries.append(["diff", "--cached", "--no-renames", "--name-only", base])
+            queries.append(
+                ["-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only", base, "--"]
+            )
         else:
-            queries.append(["diff", "--no-renames", "--name-only", base])
-            queries.append(["ls-files", "--others", "--exclude-standard"])
+            queries.append(
+                ["-c", "core.quotepath=false", "diff", "--no-renames", "--name-only", base, "--"]
+            )
+            queries.append(
+                ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"]
+            )
     elif staged_only:
-        queries.append(["diff", "--cached", "--no-renames", "--name-only"])
+        queries.append(
+            ["-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only"]
+        )
     else:
-        queries.append(["diff", "--no-renames", "--name-only"])
-        queries.append(["diff", "--cached", "--no-renames", "--name-only"])
-        queries.append(["ls-files", "--others", "--exclude-standard"])
+        queries.append(
+            ["-c", "core.quotepath=false", "diff", "--no-renames", "--name-only"]
+        )
+        queries.append(
+            ["-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only"]
+        )
+        queries.append(
+            ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"]
+        )
 
     paths: set[str] = set()
     errors: list[str] = []

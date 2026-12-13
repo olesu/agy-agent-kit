@@ -69,14 +69,6 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Optional explicit external ATDD docs folder override.",
                 },
-                "include_completed": {
-                    "type": "boolean",
-                    "default": False,
-                    "description": (
-                        "Include full bodies of completed workshops and "
-                        "*-done/archive files instead of 1-line summaries."
-                    ),
-                },
             },
             "required": ["repo_path"],
             "additionalProperties": False,

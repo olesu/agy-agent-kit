@@ -56,7 +56,7 @@ SOURCE_LOC_PARAM_RE = re.compile(
 VALID_PROFILES = ("generic", "swift-hexagonal")
 
 
-def _config_path(
+def resolve_config_path(
     repo_root: Path, config: Mapping[str, Any], key: str, default: str
 ) -> tuple[Path, str]:
     raw = config.get(key)
@@ -102,7 +102,7 @@ def _collect_func_signature(lines: list[str], start_idx: int) -> tuple[str, int]
     return _normalize_signature(" ".join(parts)), len(lines) - 1
 
 
-def _rglob_swift(directory: Path) -> list[Path]:
+def find_swift_files(directory: Path) -> list[Path]:
     """Return sorted .swift files recursively, skipping hidden subtrees."""
     return sorted(
         path
@@ -124,7 +124,7 @@ def extract_specs(
         return [f"({specs_rel} directory not found)"]
 
     lines: list[str] = []
-    for path in _rglob_swift(specs_dir):
+    for path in find_swift_files(specs_dir):
         text = path.read_text(encoding="utf-8")
         file_lines = text.splitlines()
         suite_match = SUITE_RE.search(text)
@@ -162,7 +162,7 @@ def extract_dsl_surface(
         return [f"({dsl_rel} directory not found)"]
 
     lines: list[str] = []
-    for path in _rglob_swift(dsl_dir):
+    for path in find_swift_files(dsl_dir):
         file_lines = path.read_text(encoding="utf-8").splitlines()
         rel = path.relative_to(repo_root).as_posix()
         current_dsl: str | None = None
@@ -410,19 +410,19 @@ def extract_sources_map(
     sections = [
         (
             f"Domain (`{sources_rel}/Domain/`)",
-            _rglob_swift(sources_dir / "Domain")
+            find_swift_files(sources_dir / "Domain")
             if (sources_dir / "Domain").is_dir()
             else [],
         ),
         (
             f"Adapters (`{sources_rel}/Adapters/`)",
-            _rglob_swift(sources_dir / "Adapters")
+            find_swift_files(sources_dir / "Adapters")
             if (sources_dir / "Adapters").is_dir()
             else [],
         ),
         (
             f"UI (`{sources_rel}/UI/`)",
-            _rglob_swift(sources_dir / "UI")
+            find_swift_files(sources_dir / "UI")
             if (sources_dir / "UI").is_dir()
             else [],
         ),
@@ -533,10 +533,10 @@ def build_snapshot(
             f"Unsupported snapshot profile '{raw_profile}'; expected one of {VALID_PROFILES}"
         )
 
-    _, specs_rel = _config_path(repo_root, config, "specs_dir", "Tests/Specs")
-    _, dsl_rel = _config_path(repo_root, config, "dsl_dir", "Tests/Dsl")
-    _, driver_rel = _config_path(repo_root, config, "driver_dir", "Tests/Driver")
-    _, sources_rel = _config_path(repo_root, config, "sources_dir", "Sources")
+    _, specs_rel = resolve_config_path(repo_root, config, "specs_dir", "Tests/Specs")
+    _, dsl_rel = resolve_config_path(repo_root, config, "dsl_dir", "Tests/Dsl")
+    _, driver_rel = resolve_config_path(repo_root, config, "driver_dir", "Tests/Driver")
+    _, sources_rel = resolve_config_path(repo_root, config, "sources_dir", "Sources")
 
     if raw_profile == "swift-hexagonal":
         sections: list[str] = [

@@ -108,6 +108,23 @@ class CheckLayerDiffTests(unittest.TestCase):
         self.assertEqual(cfg.modes["adapter"], ("adapters",))
         self.assertEqual(cfg.protected_paths, ("specs/**",))
 
+        partial_mode_cfg = check_layer_diff.resolve_gate_config(
+            {
+                "layer_diff_gate": {
+                    "modes": {
+                        "vertical": ["domain", "dsl"],
+                    }
+                }
+            }
+        )
+        self.assertEqual(partial_mode_cfg.modes["vertical"], ("domain", "dsl"))
+        self.assertEqual(
+            partial_mode_cfg.modes["adapter"], check_layer_diff.DEFAULT_MODES["adapter"]
+        )
+        self.assertEqual(
+            partial_mode_cfg.modes["tidy"], check_layer_diff.DEFAULT_MODES["tidy"]
+        )
+
         with self.assertRaises(ValueError):
             check_layer_diff.resolve_gate_config({"layer_diff_gate": []})
         with self.assertRaises(ValueError):
@@ -249,11 +266,11 @@ class CheckLayerDiffTests(unittest.TestCase):
 
         def fake_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
             calls.append(args)
-            if args == ["diff", "--no-renames", "--name-only"]:
+            if args == ["-c", "core.quotepath=false", "diff", "--no-renames", "--name-only"]:
                 return (0, "Sources/Domain/A.swift\n", "")
-            if args == ["diff", "--cached", "--no-renames", "--name-only"]:
+            if args == ["-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only"]:
                 return (0, "Tests/Dsl/Dsl.swift\n", "")
-            if args == ["ls-files", "--others", "--exclude-standard"]:
+            if args == ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"]:
                 return (0, "Tests/UnitTests/ATests.swift\n", "")
             return (1, "", "git boom")
 
@@ -271,21 +288,37 @@ class CheckLayerDiffTests(unittest.TestCase):
         )
         self.assertEqual(len(calls), 3)
 
-        # Base + staged_only uses single diff --cached --no-renames --name-only <base>
+        # Base + staged_only uses single diff --cached --no-renames --name-only <base> --
         staged_files, staged_errors = check_layer_diff.collect_changed_files(
             Path("/tmp/repo"),
             base="HEAD~1",
             staged_only=True,
             git_runner=lambda args, _cwd: (
                 (0, "Sources/Domain/B.swift\n", "")
-                if args == ["diff", "--cached", "--no-renames", "--name-only", "HEAD~1"]
+                if args
+                == [
+                    "-c",
+                    "core.quotepath=false",
+                    "diff",
+                    "--cached",
+                    "--no-renames",
+                    "--name-only",
+                    "HEAD~1",
+                    "--",
+                ]
                 else (1, "", "unexpected")
             ),
         )
         self.assertEqual(staged_errors, [])
         self.assertEqual(staged_files, ["Sources/Domain/B.swift"])
 
-        # Real temp git repo: renaming a protected spec surfaces old protected path
+        with self.assertRaises(ValueError):
+            check_layer_diff.collect_changed_files(
+                Path("/tmp/repo"), base="--output=/tmp/pwn"
+            )
+
+        # Real temp git repo: renaming a protected spec surfaces old protected path,
+        # and non-ASCII filenames pass unescaped via core.quotepath=false
         git_bin = resolve_git_binary()
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
@@ -310,6 +343,16 @@ class CheckLayerDiffTests(unittest.TestCase):
             git_exec("config", "commit.gpgsign", "false")
             git_exec("add", "Tests/Specs/AuthSpecs.swift")
             git_exec("commit", "-m", "initial")
+
+            non_ascii_file = repo / "Sources" / "Domain" / "Børs.swift"
+            non_ascii_file.write_text("public struct Børs {}\n", encoding="utf-8")
+            ascii_report, ascii_passed, ascii_errors = check_layer_diff.run_layer_diff_gate(
+                repo, mode="vertical"
+            )
+            self.assertEqual(ascii_errors, [])
+            self.assertTrue(ascii_passed, msg=ascii_report)
+            self.assertIn("Sources/Domain/Børs.swift", ascii_report)
+            non_ascii_file.unlink()
 
             git_exec("mv", "Tests/Specs/AuthSpecs.swift", "Sources/Domain/Moved.swift")
             report, passed, gate_errors = check_layer_diff.run_layer_diff_gate(

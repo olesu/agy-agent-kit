@@ -229,7 +229,6 @@ main() {
       --mode)
         [[ $# -ge 2 ]] || usage
         mode="$2"
-        validate_mode "$mode"
         shift 2
         ;;
       --allow-protected)

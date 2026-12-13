@@ -121,7 +121,11 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 - **Level 1 — Tripwire Fires (Halt Before Green):** Fires on:
   1. Multi-concept spec needing a compound "and".
   2. New real technology adapter bundled into a feature `[Vertical]`.
-  3. Hidden non-trivial prerequisite `[Tidy]` refactor.
+  3. Hidden non-trivial prerequisite `[Tidy]` refactor (**Tidy First?**):
+     before editing a bloated or multi-responsibility file (production or
+     test), assess whether a separate `[Tidy]` commit first will make the
+     target change simpler and easier to review; propose tidying first rather
+     than layering edits onto tangled code.
   4. Mid-flight scope drift discovering an unmentioned dependency or second
      concept.
   Halt immediately before editing production code (or immediately when

@@ -90,6 +90,15 @@ class AtddMcpServerTests(unittest.TestCase):
                 "check_layer_diff",
             ],
         )
+        tools_by_name = {t["name"]: t for t in list_resp["result"]["tools"]}
+        self.assertNotIn(
+            "include_completed",
+            tools_by_name["snapshot_context"]["inputSchema"]["properties"],
+        )
+        self.assertIn(
+            "include_completed",
+            tools_by_name["collect_atdd_status"]["inputSchema"]["properties"],
+        )
 
         unknown_method = atdd_mcp_server.handle_message(
             {"jsonrpc": "2.0", "id": 4, "method": "resources/list"}
@@ -307,11 +316,11 @@ class AtddMcpServerTests(unittest.TestCase):
 
             # 4. check_layer_diff pass, out-of-mode block, protected block, and approval
             def fake_gate_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
-                if args == ["diff", "--no-renames", "--name-only"]:
+                if args == ["-c", "core.quotepath=false", "diff", "--no-renames", "--name-only"]:
                     return (0, "Sources/Domain/Credit.swift\n", "")
-                if args == ["diff", "--cached", "--no-renames", "--name-only"]:
+                if args == ["-c", "core.quotepath=false", "diff", "--cached", "--no-renames", "--name-only"]:
                     return (0, "", "")
-                if args == ["ls-files", "--others", "--exclude-standard"]:
+                if args == ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"]:
                     return (0, "", "")
                 return (1, "", "unexpected")
 

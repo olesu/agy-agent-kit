@@ -28,6 +28,11 @@ layer paths, language/concurrency rules, and test/verify commands.
 
 ## Guardrails
 
+- **Tidy First? (Pre-Task Prep):** Before editing a bloated or
+  multi-responsibility file (production or test), evaluate whether a separate
+  `[Tidy]` commit first will make the upcoming task simpler and easier to
+  review. Stop for review/commit after the tidying pass and verify whether it
+  simplified the target task before layering behavioral edits on top.
 - **Green-to-Green Without Redundant Full Runs:**
   - Post-green from `implement-spec`: trust the caller's confirmed-green
     baseline, verify each small structural change with fast targeted tests, and
