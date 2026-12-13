@@ -28,17 +28,17 @@ layer paths, language/concurrency rules, and test/verify commands.
 
 ## Guardrails
 
-- **Tidy First? (Pre-Task Prep):** Before editing a bloated or
-  multi-responsibility file (production or test), evaluate whether a separate
-  `[Tidy]` commit first will make the upcoming task simpler and easier to
-  review. Stop for review/commit after the tidying pass and verify whether it
-  simplified the target task before layering behavioral edits on top.
+- **Tidy First? (Pre-Task Prep):** Scope pre-task tidying strictly to the
+  seam needed for the upcoming slice (no speculative whole-file cleanup), stop
+  for review/commit after tidying, and confirm the target task is simpler
+  before layering behavioral edits on top.
 - **Green-to-Green Without Redundant Full Runs:**
   - Post-green from `implement-spec`: trust the caller's confirmed-green
     baseline, verify each small structural change with fast targeted tests, and
     leave the single final full verification run to `implement-spec`.
-  - Standalone `[Tidy]`: run full verification before starting, fast targeted
-    tests after each structural edit, and full verification plus
+  - Standalone `[Tidy]`: confirm a green baseline with fast targeted tests on
+    a clean working tree (or full verification if unsure), run fast targeted
+    tests after each structural edit, and run full verification plus
     `check_layer_diff` (`mode: "tidy"`) once at the end.
 - **Zero Behavior Change:** Never mix feature work or bug fixes with
   refactoring, and never weaken assertions or edit acceptance specs to make a
