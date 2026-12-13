@@ -90,8 +90,10 @@ modified during ATDD execution:
     Assert explicitly in Arrange rather than hiding asserted inputs behind
     helper defaults.
   - Listen to test friction: treat ceremony stubs, spy-and-reparse plumbing for
-    generated values, or splitting one type's tests across files as signals to
-    decompose the production type.
+    generated values, splitting one type's tests across files, or oversized
+    test suites hitting lint length limits as signals to decompose the
+    production type or prune redundant collaborator tests after extractions—do
+    not paper over suite bloat with mechanical splits.
   - Use DRY, parameterized test helpers instead of duplicated inline stubs.
 
 ## Step-by-Step Execution
@@ -119,7 +121,8 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
   with no permission prompt. Implement, add unit tests, conditionally refactor,
   verify, run gates, and stop for human review.
 - **Level 1 — Tripwire Fires (Halt Before Green):** Fires on:
-  1. Multi-concept spec needing a compound "and".
+  1. Multi-concept spec or bundled TODO item needing a compound "and" (split
+     independent primitives/tasks into separate single-concept commits).
   2. New real technology adapter bundled into a feature `[Vertical]`.
   3. Hidden non-trivial prerequisite `[Tidy]` refactor (**Tidy First?**):
      fire when touching a bloated or multi-responsibility production/test file
