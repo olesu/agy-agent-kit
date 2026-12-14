@@ -1,0 +1,6 @@
+{
+  "name": "markdown-lint",
+  "displayName": "Markdown Lint",
+  "version": "0.1.0",
+  "description": "Enforces markdownlint-cli2 checks after every Markdown file edit in workspaces with a markdownlint config."
+}

@@ -1,0 +1,23 @@
+{
+  "markdown-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "^(edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B ./scripts/markdown_lint_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -B ./scripts/markdown_lint_hook.py",
+        "timeout": 10
+      }
+    ]
+  }
+}
