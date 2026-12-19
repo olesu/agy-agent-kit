@@ -76,8 +76,8 @@ behavioral changes (strict cognitive budget) from uniform structural changes
 
 ## Quality Standards (Canonical)
 
-These standards apply to all domain, adapter, UI, and unit-test code created or
-modified during ATDD execution:
+These standards apply to all domain, adapter, UI, and test code (unit,
+integration, and E2E) created or modified during ATDD execution:
 
 - **Boundary & Security Hygiene:**
   - Wrap raw infrastructure or serialization errors at the adapter boundary.
@@ -105,6 +105,14 @@ modified during ATDD execution:
     production type or prune redundant collaborator tests after extractions—do
     not paper over suite bloat with mechanical splits.
   - Use DRY, parameterized test helpers instead of duplicated inline stubs.
+- **E2E & Boundary-Test Isolation & Lifecycle:**
+  - Override every live-config fallback and default external endpoint (e.g.,
+    launch args or env vars over `.xcconfig`, `.env`, or `Info.plist`) so
+    mocked-boundary and E2E tests can never silently hit real external
+    services.
+  - Enforce LIFO teardown ordering (stop client/app processes before shutting
+    down local fake servers or harnesses) to prevent teardown races, spurious
+    connection errors, and leaked processes.
 
 ## Step-by-Step Execution
 

@@ -24,7 +24,7 @@ state.
    (do not re-run `git diff` or `check_layer_diff` unless omitted), reading
    full files only when surrounding context is needed.
 3. Evaluate across four axes (applying `implement-spec` canonical boundary,
-   security, and unit-testing standards when reviewing ATDD work):
+   security, and testing standards when reviewing ATDD work):
    - **Architecture & Boundaries:** Verify layer isolation, thin UI/drivers,
      Functional Core / Imperative Shell decomposition, and the Layer-Diff Gate
      report / protected-path overrides.
@@ -33,9 +33,11 @@ state.
      handling, minimal DTO decoding, auth request caching, and secret redaction.
    - **Simplicity & YAGNI:** Flag duplicated logic, unnecessary abstractions,
      overly complex functions, or speculative code.
-   - **Unit Test Quality:** Verify focused tests cover changed production
+   - **Test Quality & Isolation:** Verify focused tests cover changed
      behavior with strong behavioral assertions, boundary/failure cases, and
-     DRY helpers.
+     DRY helpers; for E2E and mocked-boundary tests, verify live-config
+     fallbacks are overridden and teardown runs in LIFO order (clients before
+     local servers).
 
 ## Output Format
 
