@@ -27,8 +27,8 @@ writing any acceptance specs or production code.
 - **Facilitator (You):** Runs the workshop, enforces debate caps, and
   synthesizes the final checklist and open questions.
 - **The Shaper (`shaper`):** Pre-defined read-only Developer Amigo subagent.
-  Proposes an ordered, tagged slice sequence (`[Tidy]`, `[Vertical]`,
-  `[Adapter Integration]`), happy-path examples, and clear Hexagonal placement.
+  Proposes an ordered slice sequence tagged with work-item modes (defined in
+  `shaper`), happy-path examples, and clear Hexagonal placement.
 - **The Skeptic (`skeptic`):** Pre-defined read-only Tester Amigo subagent. Hunts
   ambiguities, conflicting rules, oversized/entangled slices, and realistic
   boundary cases with concrete counter-examples (`[Blocker]`, `[Split?]`,
@@ -84,6 +84,7 @@ Present the synthesized workshop output in this structure:
 
 ### 1. Slice Sequence
 <1-2 sentences defining v1 in-scope and explicitly out-of-scope.>
+<Illustrative tags below; use whichever work-item modes the slices need.>
 
 1. `[Tidy]` <Prerequisite structural step in 1 sentence, no compound "and" — or omit if none> — *Layers:* `<files/types>`
 2. `[Vertical]` <Single behavioral rule in 1 sentence, no compound "and"> — *Layers:* `<DSL/Driver + Domain + UI>`
@@ -144,9 +145,9 @@ and prints a URL-encoded `file://` URI.
 Include enough concrete detail for a fresh, empty context to write the
 acceptance specs directly:
 
-- Finalized **Slice Sequence** (`[Tidy]`, `[Vertical]`, and
-  `[Adapter Integration]` items in order, including any `[Tidy]` prep steps and
-  `[Adapter Integration]` mocked-boundary contracts)
+- Finalized **Slice Sequence** (every tagged slice in order, including any
+  `[Tidy]` prep steps and the mocked/stubbed boundary contract for each
+  boundary slice)
 - Existing specs and DSL surface to reuse or keep untouched (exact file paths
   and method names)
 - Finalized business rules, exact user-facing copy, and explicit out-of-scope /

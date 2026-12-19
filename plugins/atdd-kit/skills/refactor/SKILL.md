@@ -10,7 +10,7 @@ description: >-
 
 Use this skill for `[Tidy]` structural work—both post-green refactoring and
 standalone pre-feature prep passes (e.g., extracting a seam/port, renaming, or
-reorganizing before a `[Vertical]` or `[Adapter Integration]` slice)—without
+reorganizing before a behavioral or boundary slice)—without
 changing observable functionality. Read the active repository's `GEMINI.md` for
 layer paths, language/concurrency rules, and test/verify commands.
 

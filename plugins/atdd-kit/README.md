@@ -17,7 +17,7 @@ terminal sandbox prompts:
 - `collect_atdd_status`: Reads external ATDD markdown docs and git status/stash
   state.
 - `check_layer_diff`: Validates `git diff` paths against the declared work-item
-  mode (`vertical`, `adapter`, `tidy`) and protected paths.
+  mode (see `MODE_SPECS` in `check_layer_diff.py`) and protected paths.
 
 ## Installation & Project Pairing
 
