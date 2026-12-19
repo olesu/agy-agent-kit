@@ -28,6 +28,15 @@ behavioral changes (strict cognitive budget) from uniform structural changes
   established domain port, driven by a **user-authored or user-approved failing
   integration test** against a mocked/stubbed external boundary. Never bundle a
   new real technology adapter into a feature `[Vertical]`.
+- **`[E2E]` (out-of-process harness):** Building or extending an
+  out-of-process end-to-end harness (runner target, fake external servers,
+  launch configuration) and the journey tests that drive the real app through
+  its UI or public entry point, driven by a **user-authored or user-approved
+  failing journey test**. Touch UI only for test hooks (e.g., accessibility
+  identifiers) and the composition root only for test launch wiring; split any
+  domain or adapter change into its own `[Vertical]` or `[Adapter Integration]`.
+  Start a new harness with a walking skeleton (one smoke journey) before adding
+  journeys.
 - **`[Tidy]` (structural — zero behavior change):** One coherent structural
   transformation (rename, extract seam/port, move files, reorganize). Wide
   mechanical blast radius is allowed because behavior is unchanged and existing
@@ -48,7 +57,8 @@ behavioral changes (strict cognitive budget) from uniform structural changes
 - **Adapter Integration Boundary:** Never implement real adapter code for
   `[Adapter Integration]` without a user-authored or user-approved failing
   integration test against a mocked/stubbed external boundary; if missing,
-  draft the test and pause for user approval.
+  draft the test and pause for user approval. Apply the same rule to `[E2E]`
+  harness code and its failing journey test.
 - **Minimal Implementation (Strict TDD / YAGNI):** Work on one failing spec at
   a time. Implement **only** what is strictly required to make it compile and
   pass; never write production code before a spec or unit test fails for the
@@ -101,8 +111,8 @@ modified during ATDD execution:
 ### Step 1: Read Failing Specs or Identify Work Item
 
 - Inspect the failing acceptance spec (`[Vertical]`), mocked-boundary
-  integration test (`[Adapter Integration]`), or structural target (`[Tidy]`)
-  without modifying existing specs.
+  integration test (`[Adapter Integration]`), failing journey test (`[E2E]`),
+  or structural target (`[Tidy]`) without modifying existing specs.
 - Extract the exact compiler error, failed assertion, or structural goal.
 
 ### Step 1.5: Pre-Edit Scope Check & Escalation Ladder
@@ -111,7 +121,7 @@ Before the first file edit, emit this mandatory 3-line check:
 
 ```text
 Concept: <1 sentence describing one conceptual unit, no compound "and">
-Mode: Vertical | Adapter Integration | Tidy
+Mode: Vertical | Adapter Integration | E2E | Tidy
 Tripwires: None (proceeding) | <tripwire -> halting to split>
 ```
 
@@ -155,6 +165,9 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
   user-approved failing mocked-boundary integration test exists before editing
   adapter production code; if missing, draft the test and pause for user
   approval.
+- **`[E2E]` Entry Check:** Confirm a user-authored or user-approved failing
+  journey test (the smoke journey for a walking skeleton) exists before editing
+  harness code; if missing, draft the test and pause for user approval.
 
 ### Step 2: Implement Minimal Code (TDD)
 
@@ -181,7 +194,7 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 3. **Single Full Verification + Layer-Diff Gate:**
    - Run the repository's full verification script **once**, then call
      `check_layer_diff` (MCP tool with `repo_path` and `mode`: `vertical`,
-     `adapter`, or `tidy`) or `verify --mode <mode>`. CLI fallback:
+     `adapter`, `e2e`, or `tidy`) or `verify --mode <mode>`. CLI fallback:
 
      ```sh
      python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py --mode <mode>

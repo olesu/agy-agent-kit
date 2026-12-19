@@ -59,6 +59,7 @@ class CheckLayerDiffTests(unittest.TestCase):
         )
         self.assertEqual(check_layer_diff.normalize_mode("adapter-integration"), "adapter")
         self.assertEqual(check_layer_diff.normalize_mode("[Tidy]"), "tidy")
+        self.assertEqual(check_layer_diff.normalize_mode("[E2E]"), "e2e")
         with self.assertRaises(ValueError):
             check_layer_diff.normalize_mode("hotfix")
 
@@ -109,6 +110,17 @@ class CheckLayerDiffTests(unittest.TestCase):
         self.assertEqual(
             cfg.layers["adapter_tests"][0], "Packages/Core/Tests/AdapterTests/**"
         )
+        self.assertEqual(
+            cfg.layers["e2e"],
+            (
+                "Packages/Core/Tests/E2ETests/**",
+                "Packages/Core/Tests/*E2ETests/**",
+            ),
+        )
+
+        e2e_dir_cfg = check_layer_diff.resolve_gate_config({"e2e_dir": "./e2e/"})
+        self.assertEqual(e2e_dir_cfg.layers["e2e"], ("e2e/**",))
+        self.assertNotIn("e2e/**", e2e_dir_cfg.protected_paths)
 
     def test_resolve_gate_config_partial_override_and_validation_errors(self) -> None:
         cfg = check_layer_diff.resolve_gate_config(
@@ -295,6 +307,52 @@ class CheckLayerDiffTests(unittest.TestCase):
             gate_config=cfg,
         )
         self.assertTrue(t_pass.passed)
+
+        # E2E allows E2E harness/journeys, UI hooks, and composition-root wiring
+        e2e_pass = check_layer_diff.evaluate_layer_diff(
+            [
+                "Tests/E2ETests/LoginJourneyTests.swift",
+                "Tests/AppE2ETests/FakeAuthServer.swift",
+                "Sources/UI/LoginView.swift",
+                "Sources/App.swift",
+            ],
+            mode="e2e",
+            gate_config=cfg,
+        )
+        self.assertTrue(e2e_pass.passed, msg=e2e_pass.violations)
+        self.assertEqual(
+            {d.layer for d in e2e_pass.decisions}, {"e2e", "ui", "composition"}
+        )
+
+        # E2E blocks domain, adapters, and in-process UI tests (unit_tests layer)
+        e2e_fail = check_layer_diff.evaluate_layer_diff(
+            [
+                "Sources/Domain/AuthService.swift",
+                "Sources/Adapters/OAuthClient.swift",
+                "Tests/UITests/LoginViewModelTests.swift",
+            ],
+            mode="e2e",
+            gate_config=cfg,
+        )
+        self.assertFalse(e2e_fail.passed)
+        self.assertEqual(len(e2e_fail.violations), 3)
+        self.assertTrue(all("OUT-OF-MODE:" in v for v in e2e_fail.violations))
+
+        # Vertical and Adapter block E2E files; Tidy allows them
+        for blocked_mode in ("vertical", "adapter"):
+            blocked = check_layer_diff.evaluate_layer_diff(
+                ["Tests/E2ETests/LoginJourneyTests.swift"],
+                mode=blocked_mode,
+                gate_config=cfg,
+            )
+            self.assertFalse(blocked.passed, msg=blocked_mode)
+        self.assertTrue(
+            check_layer_diff.evaluate_layer_diff(
+                ["Tests/E2ETests/FakeAuthServer.swift"],
+                mode="tidy",
+                gate_config=cfg,
+            ).passed
+        )
 
         # allow_protected overrides specific approved protected paths
         approved = check_layer_diff.evaluate_layer_diff(

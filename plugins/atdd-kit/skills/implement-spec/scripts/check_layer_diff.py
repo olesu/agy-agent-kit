@@ -51,6 +51,11 @@ MODE_SPECS: tuple[ModeSpec, ...] = (
         default_layers=("adapters", "composition", "adapter_tests", "unit_tests"),
     ),
     ModeSpec(
+        name="e2e",
+        aliases=(),
+        default_layers=("e2e", "ui", "composition"),
+    ),
+    ModeSpec(
         name="tidy",
         aliases=(),
         default_layers=(
@@ -62,6 +67,7 @@ MODE_SPECS: tuple[ModeSpec, ...] = (
             "composition",
             "unit_tests",
             "adapter_tests",
+            "e2e",
         ),
     ),
 )
@@ -239,6 +245,12 @@ def default_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
 
     specs_parent = Path(specs_dir).parent.as_posix()
     tests_root = specs_parent if specs_parent not in ("", ".") else "Tests"
+    raw_e2e_dir = _clean_rel_dir(cfg, "e2e_dir", "")
+    e2e_globs: tuple[str, ...] = (
+        (f"{raw_e2e_dir}/**",)
+        if raw_e2e_dir
+        else (f"{tests_root}/E2ETests/**", f"{tests_root}/*E2ETests/**")
+    )
 
     layers: dict[str, tuple[str, ...]] = {
         "specs": (f"{specs_dir}/**",),
@@ -260,6 +272,7 @@ def default_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
             f"{tests_root}/DomainTests/**",
             f"{tests_root}/UITests/**",
         ),
+        "e2e": e2e_globs,
     }
     protected_paths = (f"{specs_dir}/**", *DEFAULT_PROTECTED_EXTRA)
     return GateConfig(

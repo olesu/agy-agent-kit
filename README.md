@@ -118,6 +118,7 @@ python3 -B scripts/verify.py
      "dsl_dir": "Tests/Dsl",
      "driver_dir": "Tests/Driver",
      "sources_dir": "Sources",
+     "e2e_dir": "Tests/E2ETests",
      "required_layers": ["Domain/"],
      "snapshot_profile": "swift-hexagonal",
      "blocked_commit_globs": ["*-todo.md", "three-amigos-*.md"],
@@ -131,12 +132,14 @@ python3 -B scripts/verify.py
          "ui": ["Sources/UI/**"],
          "composition": ["Sources/*"],
          "adapter_tests": ["Tests/AdapterTests/**", "Tests/IntegrationTests/**"],
-         "unit_tests": ["Tests/UnitTests/**", "Tests/DomainTests/**", "Tests/UITests/**"]
+         "unit_tests": ["Tests/UnitTests/**", "Tests/DomainTests/**", "Tests/UITests/**"],
+         "e2e": ["Tests/E2ETests/**"]
        },
        "modes": {
          "vertical": ["dsl", "driver", "domain", "ui", "composition", "unit_tests"],
          "adapter": ["adapters", "composition", "adapter_tests", "unit_tests"],
-         "tidy": ["dsl", "driver", "domain", "adapters", "ui", "composition", "unit_tests", "adapter_tests"]
+         "e2e": ["e2e", "ui", "composition"],
+         "tidy": ["dsl", "driver", "domain", "adapters", "ui", "composition", "unit_tests", "adapter_tests", "e2e"]
        },
        "protected_paths": [
          "Tests/Specs/**",
@@ -148,6 +151,13 @@ python3 -B scripts/verify.py
      }
    }
    ```
+
+   The `layer_diff_gate` block is optional: omit it to use the defaults shown
+   above. `layers` replaces every default layer, while `extra_layers` merges
+   additional globs into existing or new layers (e.g.,
+   `"extra_layers": {"e2e": ["MyAppUITests/**"]}` for a root-level XCUITest
+   target). Without `e2e_dir`, the `e2e` layer defaults to `Tests/E2ETests/**`
+   and `Tests/*E2ETests/**`.
 
 2. Keep `<repo>/GEMINI.md` focused on local architecture folders,
    language/concurrency rules, verification commands, domain actors, and a
