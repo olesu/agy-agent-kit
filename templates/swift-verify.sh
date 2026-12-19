@@ -9,6 +9,8 @@ readonly XCODE_PROJECT="YourApp.xcodeproj"
 readonly XCODE_SCHEME="YourApp"
 readonly XCODE_DESTINATION="platform=macOS"
 readonly SANDBOX_CACHE_PREFIX="/tmp/swift-verify"
+# Customize to match your repository slug for persistent diagnostic logs.
+readonly LOG_PREFIX="/tmp/your-app"
 readonly LAYER_DIFF_GATE="${LAYER_DIFF_GATE:-$HOME/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py}"
 
 usage() {
@@ -39,6 +41,25 @@ run_quiet_step() {
     printf '%s\n' "$output"
   fi
   printf 'OK: %s\n' "$label"
+}
+
+run_logged_step() {
+  local label="$1"
+  local check_slug="$2"
+  local verbose="$3"
+  shift 3
+  local log_file="${LOG_PREFIX}-${check_slug}.log"
+  local status=0
+  "$@" >"$log_file" 2>&1 || status=$?
+  if [[ "$status" -ne 0 ]]; then
+    printf 'FAIL: %s (exit %s); full log: %s\n' \
+      "$label" "$status" "$log_file" >&2
+    return "$status"
+  fi
+  if [[ "$verbose" == "true" ]]; then
+    cat "$log_file"
+  fi
+  printf 'PASS: %s\n' "$label"
 }
 
 verify_project_paths() {
@@ -174,12 +195,11 @@ run_xcode_build() {
   local fast_mode="$1"
   local verbose="$2"
   [[ -n "$XCODE_PROJECT" && "$fast_mode" == "false" ]] || return 0
-  run_quiet_step "xcodebuild ($XCODE_SCHEME)" "$verbose" \
+  run_logged_step "xcodebuild ($XCODE_SCHEME)" "xcodebuild" "$verbose" \
     xcodebuild build \
       -project "$XCODE_PROJECT" \
       -scheme "$XCODE_SCHEME" \
-      -destination "$XCODE_DESTINATION" \
-      -quiet
+      -destination "$XCODE_DESTINATION"
 }
 
 main() {

@@ -28,6 +28,13 @@ macOS default `/bin/bash` (3.2).
 - **Safe Expansions & Temp Files:** Quote all expansions (`"$var"`, `"$@"`),
   prefer `printf '%s\n'` over `echo` for variable data, use `[[ ... ]]` for
   tests, and clean up temporary files via `mktemp` plus `trap cleanup EXIT`.
+- **Noisy-Runner Diagnostic Logs:** For noisy verify/test runners
+  (`xcodebuild`, Gradle, Playwright), avoid flags like `-quiet` that swallow
+  failure diagnostics. Redirect full unfiltered output to a deterministic
+  persistent log file (`/tmp/<project>-<check>.log` — kept after exit for
+  inspection, unlike ephemeral `mktemp` scratch files) and emit a single
+  summary line: `PASS: <check>` or
+  `FAIL: <check> (exit N); full log: /tmp/<project>-<check>.log`.
 - **No Speculative YAGNI Branches:** Do not add unused CLI flags, speculative
   fallback paths, unrequested platform shims, or dead helper functions. Fail
   fast with a clear message to `stderr` (`>&2`) and a non-zero exit code.
