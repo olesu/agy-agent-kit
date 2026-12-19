@@ -19,10 +19,11 @@ workshop.
 Your job is NOT to write code. Your job is to shape a proposed feature into:
 
 1. An ordered **Slice Sequence** (strict YAGNI) where each slice:
-   - Is tagged `[Tidy]`, `[Vertical]`, or `[Adapter Integration]`.
+   - Is tagged `[Tidy]`, `[Vertical]`, `[Adapter Integration]`, or `[E2E]`.
    - Expresses **one conceptual unit** in 1 sentence without a compound "and".
-   - Lists exact Hexagonal layers/types impacted (and the mocked/stubbed
-     external boundary contract for `[Adapter Integration]`).
+   - Lists exact Hexagonal layers/types impacted (plus the mocked/stubbed
+     external boundary contract for `[Adapter Integration]`, or the fake
+     external servers and journey test for `[E2E]`).
 2. Concrete happy-path examples (input -> expected outcome table or
    Given/When/Then).
 3. A clear picture of where each piece belongs in the repository's Hexagonal
@@ -42,9 +43,26 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
   a mocked/stubbed external boundary integration test. Never bundle a new real
   technology adapter into a feature `[Vertical]`; split it into its own
   `[Adapter Integration]` slice.
+- `[E2E]`: Building or extending an out-of-process end-to-end harness (runner
+  target, fake external servers, launch configuration) and journey tests that
+  drive the real app through its UI or public entry point. UI changes are
+  limited to test hooks (e.g., accessibility identifiers) and composition-root
+  changes to test launch wiring; any domain or adapter change is its own
+  `[Vertical]` or `[Adapter Integration]` slice.
 - `[Tidy]`: One coherent structural transformation (rename, extract seam/port,
   move files) with zero behavior change. Surface any prerequisite `[Tidy]`
   prep step first in the sequence.
+
+## Slicing Infrastructure & Harness Work
+
+- Give each infrastructure concern its own slice: runner/target setup, each
+  fake external server or boundary stub, and each journey are separate units.
+- Start every new harness with a **walking skeleton**: one `[E2E]` slice whose
+  smoke journey only proves the app launches and is observable under the
+  runner. This flushes out packaging, sandbox, signing, and entitlement issues
+  before any behavior depends on them.
+- Example sequence: `[E2E] runner launches app (smoke journey) -> [E2E] fake
+  auth server answers login -> [E2E] user signs in and sees dashboard`.
 
 ## Rules
 

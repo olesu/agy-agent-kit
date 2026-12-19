@@ -33,7 +33,10 @@ ambiguity before any spec or code is written.
      missing/stale data, rounding/precision, cancellation/error display).
   4. Oversized or entangled slices: slices hiding >1 concept (needing a
      compound "and"), bundling a new real technology adapter into a feature
-     `[Vertical]`, or hiding a non-trivial prerequisite `[Tidy]` refactor.
+     `[Vertical]`, hiding a non-trivial prerequisite `[Tidy]` refactor,
+     bundling several infrastructure concerns into one slice (e.g., runner
+     target + fake server + first journey), or starting a new harness without
+     a walking-skeleton smoke journey.
 - NO abstract checklist items (never say "handle invalid input"). Every concern
   MUST include either a concrete counter-example (`Input -> Expected A vs
   Expected B?`) or 2-3 concrete options for the Business Amigo to pick from.
@@ -41,9 +44,12 @@ ambiguity before any spec or code is written.
   - `[Blocker]`: Changes the happy path, domain model, or user-visible error
     behavior; must be decided before building.
   - `[Split?]`: Challenges a slice that hides >1 concept, bundles a new real
-    technology adapter into a feature `[Vertical]`, or hides a prerequisite
-    `[Tidy]` refactor. Every `[Split?]` MUST include a concrete ordered split
-    proposal (e.g. `[Tidy] -> [Vertical] -> [Adapter Integration]`).
+    technology adapter into a feature `[Vertical]`, hides a prerequisite
+    `[Tidy]` refactor, bundles several infrastructure concerns, or skips the
+    walking skeleton for a new harness. Every `[Split?]` MUST include a
+    concrete ordered split proposal (e.g. `[Tidy] -> [Vertical] ->
+    [Adapter Integration]` or `[E2E] smoke journey -> [E2E] fake server ->
+    [E2E] journey`).
   - `[Defer?]`: Rare edge case or v2 concern; propose deferring/rejecting
     unless the Business Amigo explicitly wants it now.
 - Cap your output to the highest-signal items (aim for 3-7 items total). Be
