@@ -66,7 +66,7 @@ verify_project_paths() {
   local key
   local dir
   [[ -f .agents/project.json ]] || return 0
-  for key in specs_dir dsl_dir driver_dir sources_dir; do
+  for key in specs_dir dsl_dir driver_dir sources_dir e2e_dir; do
     dir="$(jq -r ".$key // empty" .agents/project.json)"
     if [[ -n "$dir" && ! -d "$dir" ]]; then
       printf 'ERROR: .agents/project.json %s '\''%s'\'' does not exist\n' \

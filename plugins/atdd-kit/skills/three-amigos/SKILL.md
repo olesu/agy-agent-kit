@@ -94,7 +94,7 @@ Present the synthesized workshop output in this structure:
 - **Domain (`Domain/`):** <entities, domain/use-case services, or driven ports>
 - **Adapters (`Adapters/`):** <adapters / ACL / error boundaries, or "None">
 - **UI (`UI/`):** <view model / view presentation state, or "None">
-- **Tests (`Specs/` / `Dsl/` / `Driver/`):** <DSL or spec surface impacted>
+- **Tests (`Specs/` / `Dsl/` / `Driver/` / `E2ETests/`):** <spec, DSL, or E2E surface impacted>
 
 ### 3. Specification Checklist & Concrete Examples
 | # | Scenario / Rule | Input / Given | Expected Outcome / Then | Status |
