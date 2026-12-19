@@ -30,33 +30,59 @@ from agent_kit_common import (  # noqa: E402
 )
 
 
-VALID_MODES = ("vertical", "adapter", "tidy")
+@dataclass(frozen=True)
+class ModeSpec:
+    """Canonical definition for a single ATDD work-item mode."""
 
-MODE_ALIASES: dict[str, str] = {
-    "vertical": "vertical",
-    "[vertical]": "vertical",
-    "adapter": "adapter",
-    "adapter integration": "adapter",
-    "adapter-integration": "adapter",
-    "adapter_integration": "adapter",
-    "[adapter integration]": "adapter",
-    "tidy": "tidy",
-    "[tidy]": "tidy",
-}
+    name: str
+    aliases: tuple[str, ...]
+    default_layers: tuple[str, ...]
+
+
+MODE_SPECS: tuple[ModeSpec, ...] = (
+    ModeSpec(
+        name="vertical",
+        aliases=(),
+        default_layers=("dsl", "driver", "domain", "ui", "composition", "unit_tests"),
+    ),
+    ModeSpec(
+        name="adapter",
+        aliases=("adapter integration", "adapter-integration", "adapter_integration"),
+        default_layers=("adapters", "composition", "adapter_tests", "unit_tests"),
+    ),
+    ModeSpec(
+        name="tidy",
+        aliases=(),
+        default_layers=(
+            "dsl",
+            "driver",
+            "domain",
+            "adapters",
+            "ui",
+            "composition",
+            "unit_tests",
+            "adapter_tests",
+        ),
+    ),
+)
+
+
+def _build_mode_aliases(specs: tuple[ModeSpec, ...]) -> dict[str, str]:
+    """Build normalized alias lookup mapping bare and bracketed names to canonical modes."""
+    aliases: dict[str, str] = {}
+    for spec in specs:
+        for raw in (spec.name, *spec.aliases):
+            aliases[raw] = spec.name
+            aliases[f"[{raw}]"] = spec.name
+    return aliases
+
+
+VALID_MODES: tuple[str, ...] = tuple(spec.name for spec in MODE_SPECS)
+
+MODE_ALIASES: dict[str, str] = _build_mode_aliases(MODE_SPECS)
 
 DEFAULT_MODES: dict[str, tuple[str, ...]] = {
-    "vertical": ("dsl", "driver", "domain", "ui", "composition", "unit_tests"),
-    "adapter": ("adapters", "composition", "adapter_tests", "unit_tests"),
-    "tidy": (
-        "dsl",
-        "driver",
-        "domain",
-        "adapters",
-        "ui",
-        "composition",
-        "unit_tests",
-        "adapter_tests",
-    ),
+    spec.name: spec.default_layers for spec in MODE_SPECS
 }
 
 DEFAULT_PROTECTED_EXTRA = (
@@ -605,7 +631,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--mode",
         default=None,
-        help="Work-item mode (vertical | adapter | tidy). Falls back to ATDD_MODE.",
+        help=f"Work-item mode ({' | '.join(VALID_MODES)}). Falls back to ATDD_MODE.",
     )
     parser.add_argument(
         "--repo",
@@ -650,7 +676,7 @@ def main(
     raw_mode = args.mode if args.mode is not None else env_map.get("ATDD_MODE", "")
     if not raw_mode or not raw_mode.strip():
         print(
-            "ERROR: Missing required --mode (vertical | adapter | tidy) or ATDD_MODE.",
+            f"ERROR: Missing required --mode ({' | '.join(VALID_MODES)}) or ATDD_MODE.",
             file=sys.stderr,
         )
         return 1

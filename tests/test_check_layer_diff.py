@@ -30,9 +30,27 @@ import check_layer_diff  # noqa: E402
 
 
 class CheckLayerDiffTests(unittest.TestCase):
+    def test_mode_specs_derive_valid_modes_defaults_and_aliases(self) -> None:
+        self.assertEqual(
+            check_layer_diff.VALID_MODES,
+            tuple(spec.name for spec in check_layer_diff.MODE_SPECS),
+        )
+        self.assertEqual(
+            check_layer_diff.DEFAULT_MODES,
+            {
+                spec.name: spec.default_layers
+                for spec in check_layer_diff.MODE_SPECS
+            },
+        )
+        for spec in check_layer_diff.MODE_SPECS:
+            for raw in (spec.name, *spec.aliases):
+                self.assertEqual(check_layer_diff.MODE_ALIASES[raw], spec.name)
+                self.assertEqual(check_layer_diff.MODE_ALIASES[f"[{raw}]"], spec.name)
+
     def test_normalize_mode_accepts_aliases_and_rejects_unknown(self) -> None:
         self.assertEqual(check_layer_diff.normalize_mode("Vertical"), "vertical")
         self.assertEqual(check_layer_diff.normalize_mode("[vertical]"), "vertical")
+        self.assertEqual(check_layer_diff.normalize_mode("[adapter]"), "adapter")
         self.assertEqual(
             check_layer_diff.normalize_mode("Adapter Integration"), "adapter"
         )
@@ -420,6 +438,9 @@ class CheckLayerDiffTests(unittest.TestCase):
                 code4 = check_layer_diff.main(["--repo", str(repo)], env={})
             self.assertEqual(code4, 1)
             self.assertIn("Missing required --mode", err4.getvalue())
+            self.assertIn(
+                " | ".join(check_layer_diff.VALID_MODES), err4.getvalue()
+            )
 
 
 if __name__ == "__main__":

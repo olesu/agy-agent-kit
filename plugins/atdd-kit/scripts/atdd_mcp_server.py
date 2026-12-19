@@ -37,6 +37,7 @@ import snapshot_context  # noqa: E402
 
 SERVER_INFO = {"name": "atdd-kit", "version": "0.1.0"}
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
+_VALID_MODES_CSV = ", ".join(check_layer_diff.VALID_MODES)
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -174,7 +175,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "name": "check_layer_diff",
         "description": (
             "Validate git diff file paths against the declared ATDD work-item "
-            "mode (vertical, adapter, tidy) and protected paths."
+            f"mode ({_VALID_MODES_CSV}) and protected paths."
         ),
         "inputSchema": {
             "type": "object",
@@ -186,7 +187,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "mode": {
                     "type": "string",
                     "enum": list(check_layer_diff.VALID_MODES),
-                    "description": "Declared work-item mode (vertical, adapter, or tidy).",
+                    "description": f"Declared work-item mode ({_VALID_MODES_CSV}).",
                 },
                 "base": {
                     "type": "string",

@@ -99,6 +99,13 @@ class AtddMcpServerTests(unittest.TestCase):
             "include_completed",
             tools_by_name["collect_atdd_status"]["inputSchema"]["properties"],
         )
+        expected_modes = list(atdd_mcp_server.check_layer_diff.VALID_MODES)
+        expected_modes_csv = ", ".join(expected_modes)
+        gate_tool = tools_by_name["check_layer_diff"]
+        gate_mode_prop = gate_tool["inputSchema"]["properties"]["mode"]
+        self.assertEqual(gate_mode_prop["enum"], expected_modes)
+        self.assertIn(expected_modes_csv, gate_tool["description"])
+        self.assertIn(expected_modes_csv, gate_mode_prop["description"])
 
         unknown_method = atdd_mcp_server.handle_message(
             {"jsonrpc": "2.0", "id": 4, "method": "resources/list"}

@@ -12,23 +12,9 @@ readonly SANDBOX_CACHE_PREFIX="/tmp/swift-verify"
 readonly LAYER_DIFF_GATE="${LAYER_DIFF_GATE:-$HOME/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py}"
 
 usage() {
-  printf 'Usage: %s [--fast] [--target <Target>] [--filter <Pattern>] [--verbose] [--mode vertical|adapter|tidy] [--allow-protected <path>]...\n' \
+  printf 'Usage: %s [--fast] [--target <Target>] [--filter <Pattern>] [--verbose] [--mode <mode>] [--allow-protected <path>]...\n' \
     "$SCRIPT_NAME" >&2
   exit 2
-}
-
-validate_mode() {
-  local mode="$1"
-  case "$mode" in
-    vertical|adapter|tidy)
-      return 0
-      ;;
-    *)
-      printf 'ERROR: Invalid --mode '\''%s'\'' (expected vertical, adapter, or tidy)\n' \
-        "$mode" >&2
-      exit 2
-      ;;
-  esac
 }
 
 is_sandboxed() {
@@ -227,7 +213,7 @@ main() {
         shift
         ;;
       --mode)
-        [[ $# -ge 2 ]] || usage
+        [[ $# -ge 2 && -n "$2" ]] || usage
         mode="$2"
         shift 2
         ;;
@@ -246,9 +232,6 @@ main() {
   if [[ "$has_allow_protected" == "true" && -z "$mode" ]]; then
     printf 'ERROR: --allow-protected requires --mode\n' >&2
     exit 2
-  fi
-  if [[ -n "$mode" ]]; then
-    validate_mode "$mode"
   fi
 
   if is_sandboxed; then

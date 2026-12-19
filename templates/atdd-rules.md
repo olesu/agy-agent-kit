@@ -8,7 +8,7 @@ rules, verification commands, and external ATDD docs.
 - Never edit or weaken acceptance specs, lint configs, or verification scripts
   without explicit user approval.
 - Enforce the deterministic Layer-Diff Gate (`check_layer_diff` or
-  `verify --mode <vertical|adapter|tidy>`) before review to block out-of-mode
+  `verify --mode <mode>`) before review to block out-of-mode
   edits and unapproved protected-path changes.
 
 ## Minimal Implementation (Strict ATDD / YAGNI)
