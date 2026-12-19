@@ -21,7 +21,10 @@ layer paths, language/concurrency rules, and test/verify commands.
    dead code.
 2. **Separation of Concerns:** Keep domain logic focused on business rules and
    use-case orchestration, adapters on wire/storage translation, UI on
-   presentation state, and test DSL/drivers on thin test translation.
+   presentation state, and test DSL/drivers on thin test translation; apply
+   the same cohesion bar to test infrastructure (fake servers, harnesses,
+   test doubles), treating large or growing files as a bundled-concern smell
+   rather than enforcing arbitrary line caps.
 3. **Reduce Coupling:** Depend on narrow domain ports rather than concrete
    adapters or fat interfaces; eliminate hidden side effects and redundant
    aliases.

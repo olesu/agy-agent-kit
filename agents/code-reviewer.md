@@ -32,7 +32,9 @@ state.
      adapter boundary errors, safe protocol error handling, cancellation
      handling, minimal DTO decoding, auth request caching, and secret redaction.
    - **Simplicity & YAGNI:** Flag duplicated logic, unnecessary abstractions,
-     overly complex functions, or speculative code.
+     overly complex functions, speculative code, and bundled concerns in
+     large/growing production or test-infrastructure files (fake servers,
+     harnesses, test doubles) rather than enforcing arbitrary line caps.
    - **Test Quality & Isolation:** Verify focused tests cover changed
      behavior with strong behavioral assertions, boundary/failure cases, and
      DRY helpers; for E2E and mocked-boundary tests, verify live-config

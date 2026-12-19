@@ -79,6 +79,12 @@ behavioral changes (strict cognitive budget) from uniform structural changes
 These standards apply to all domain, adapter, UI, and test code (unit,
 integration, and E2E) created or modified during ATDD execution:
 
+- **Cohesion & Separation of Concerns (Production & Test Infrastructure):**
+  - Apply the same cohesion and separation-of-concerns bar to fake servers,
+    test harnesses, and test doubles as to production code.
+  - Treat large or growing files as a smell to check for bundled concerns
+    (e.g., codecs, routing, connection lifecycles, or framework shells) rather
+    than enforcing arbitrary line caps.
 - **Boundary & Security Hygiene:**
   - Wrap raw infrastructure or serialization errors at the adapter boundary.
   - Handle protocol error payloads safely, preserving safe error codes without
