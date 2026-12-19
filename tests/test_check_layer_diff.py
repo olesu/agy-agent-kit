@@ -154,6 +154,82 @@ class CheckLayerDiffTests(unittest.TestCase):
                 {"layer_diff_gate": {"protected_paths": "Tests/Specs/**"}}
             )
 
+    def test_resolve_gate_config_extra_layers_extends_and_validates(self) -> None:
+        # 1. Extend existing default layer without dropping defaults
+        ext_cfg = check_layer_diff.resolve_gate_config(
+            {
+                "layer_diff_gate": {
+                    "extra_layers": {
+                        "ui": ["Sources/UI/**", "App/Views/**"],
+                    }
+                }
+            }
+        )
+        for default_layer in ("domain", "adapters", "unit_tests"):
+            self.assertIn(default_layer, ext_cfg.layers)
+        self.assertEqual(ext_cfg.layers["ui"], ("Sources/UI/**", "App/Views/**"))
+        self.assertTrue(
+            check_layer_diff.evaluate_layer_diff(
+                ["App/Views/HomeView.swift"],
+                mode="vertical",
+                gate_config=ext_cfg,
+            ).passed
+        )
+
+        # 2. Add a brand-new layer and reference it in modes
+        new_cfg = check_layer_diff.resolve_gate_config(
+            {
+                "layer_diff_gate": {
+                    "extra_layers": {"harness": ["E2EHarness/**"]},
+                    "modes": {"adapter": ["adapters", "harness"]},
+                }
+            }
+        )
+        self.assertEqual(new_cfg.layers["harness"], ("E2EHarness/**",))
+        self.assertIn("domain", new_cfg.layers)
+        self.assertTrue(
+            check_layer_diff.evaluate_layer_diff(
+                ["E2EHarness/FakeServer.swift"],
+                mode="adapter",
+                gate_config=new_cfg,
+            ).passed
+        )
+        harness_in_vertical = check_layer_diff.evaluate_layer_diff(
+            ["E2EHarness/FakeServer.swift"],
+            mode="vertical",
+            gate_config=new_cfg,
+        )
+        self.assertFalse(harness_in_vertical.passed)
+        self.assertTrue(
+            any("OUT-OF-MODE:" in v for v in harness_in_vertical.violations)
+        )
+
+        # 3. Combine layers replacement + extra_layers
+        combo_cfg = check_layer_diff.resolve_gate_config(
+            {
+                "layer_diff_gate": {
+                    "layers": {"domain": ["src/domain/**"]},
+                    "extra_layers": {"ui": ["src/ui/**"]},
+                }
+            }
+        )
+        self.assertEqual(set(combo_cfg.layers), {"domain", "ui"})
+        self.assertEqual(combo_cfg.modes["vertical"], ("domain", "ui"))
+
+        # 4. Validation errors
+        with self.assertRaises(ValueError):
+            check_layer_diff.resolve_gate_config(
+                {"layer_diff_gate": {"extra_layers": []}}
+            )
+        with self.assertRaises(ValueError):
+            check_layer_diff.resolve_gate_config(
+                {"layer_diff_gate": {"extra_layers": {" ": ["foo/**"]}}}
+            )
+        with self.assertRaises(ValueError):
+            check_layer_diff.resolve_gate_config(
+                {"layer_diff_gate": {"extra_layers": {"ui": "App/Views/**"}}}
+            )
+
     def test_evaluate_layer_diff_modes_protected_specificity_and_ties(self) -> None:
         cfg = check_layer_diff.resolve_gate_config({})
 

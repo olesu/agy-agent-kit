@@ -277,6 +277,20 @@ def _validate_string_list(raw: Any, label: str) -> tuple[str, ...]:
     return tuple(normalize_rel_path(item) for item in raw)
 
 
+def _parse_layer_map(raw_layers: Any, label: str) -> dict[str, tuple[str, ...]]:
+    """Validate and parse a JSON object mapping layer names to glob lists."""
+    if not isinstance(raw_layers, dict):
+        raise ValueError(f"'{label}' must be a JSON object.")
+    parsed_layers: dict[str, tuple[str, ...]] = {}
+    for layer_name, patterns in raw_layers.items():
+        if not isinstance(layer_name, str) or not layer_name.strip():
+            raise ValueError(f"Layer names in '{label}' must be non-empty strings.")
+        parsed_layers[layer_name.strip()] = _validate_string_list(
+            patterns, f"{label}['{layer_name}']"
+        )
+    return parsed_layers
+
+
 def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateConfig:
     """Resolve GateConfig by merging optional `layer_diff_gate` overrides with defaults."""
     defaults = default_gate_config(repo_config)
@@ -292,17 +306,15 @@ def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
     layers = dict(defaults.layers)
     custom_layers_provided = "layers" in raw_gate and raw_gate["layers"] is not None
     if custom_layers_provided:
-        raw_layers = raw_gate["layers"]
-        if not isinstance(raw_layers, dict):
-            raise ValueError("'layer_diff_gate.layers' must be a JSON object.")
-        parsed_layers: dict[str, tuple[str, ...]] = {}
-        for layer_name, patterns in raw_layers.items():
-            if not isinstance(layer_name, str) or not layer_name.strip():
-                raise ValueError("Layer names in 'layer_diff_gate.layers' must be non-empty strings.")
-            parsed_layers[layer_name.strip()] = _validate_string_list(
-                patterns, f"layer_diff_gate.layers['{layer_name}']"
-            )
-        layers = parsed_layers
+        layers = _parse_layer_map(raw_gate["layers"], "layer_diff_gate.layers")
+
+    if "extra_layers" in raw_gate and raw_gate["extra_layers"] is not None:
+        extra_layers = _parse_layer_map(
+            raw_gate["extra_layers"], "layer_diff_gate.extra_layers"
+        )
+        for layer_name, patterns in extra_layers.items():
+            existing = layers.get(layer_name, ())
+            layers[layer_name] = tuple(dict.fromkeys((*existing, *patterns)))
 
     protected_paths = defaults.protected_paths
     if "protected_paths" in raw_gate and raw_gate["protected_paths"] is not None:
