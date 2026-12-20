@@ -114,7 +114,7 @@ def _resolve_plugin_cli(gemini_dir: Path, plugin_cli: Any) -> PluginCli | None:
 
 @dataclass(frozen=True)
 class InstallTarget:
-    """Represents one skill, agent, or plugin mapping from repo to ~/.gemini/config."""
+    """Represents one skill, agent, rule, or plugin mapping from repo to ~/.gemini/config."""
 
     kind: str
     source: Path
@@ -123,7 +123,7 @@ class InstallTarget:
 
 
 def discover_targets(repo_root: Path, gemini_dir: Path) -> list[InstallTarget]:
-    """Discover all skills, agents, and plugins to install into <gemini_dir>/config."""
+    """Discover all skills, agents, rules, and plugins to install into <gemini_dir>/config."""
     targets: list[InstallTarget] = []
     config_dir = gemini_dir / "config"
 
@@ -152,6 +152,17 @@ def discover_targets(repo_root: Path, gemini_dir: Path) -> list[InstallTarget]:
                         is_dir=False,
                     )
                 )
+
+    rules_file = repo_root / "rules" / "GEMINI.md"
+    if rules_file.is_file():
+        targets.append(
+            InstallTarget(
+                kind="rule",
+                source=rules_file.resolve(),
+                destination=config_dir / "GEMINI.md",
+                is_dir=False,
+            )
+        )
 
     plugins_dir = repo_root / "plugins"
     if plugins_dir.is_dir():
@@ -246,12 +257,17 @@ def _read_manifest(gemini_dir: Path) -> dict[str, object]:
 
 def _write_manifest(gemini_dir: Path, data: dict[str, object]) -> None:
     path = _manifest_path(gemini_dir)
-    if not data or (not data.get("agents")):
+    cleaned = {
+        key: value
+        for key, value in data.items()
+        if not (isinstance(value, dict) and not value)
+    }
+    if not cleaned:
         if path.exists():
             path.unlink()
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(cleaned, indent=2) + "\n", encoding="utf-8")
 
 
 def _common_lib_for_target(repo_root: Path, target: InstallTarget) -> Path | None:
@@ -303,19 +319,47 @@ def _is_managed_copy_dir(dest: Path, repo_root: Path) -> bool:
     return isinstance(src, str) and _is_inside_repo(Path(src), repo_root)
 
 
-def _is_managed_copy_agent(
-    dest: Path, manifest: dict[str, object], repo_root: Path
+def _manifest_section(target: InstallTarget) -> str:
+    return f"{target.kind}s"
+
+
+def _get_managed_file_entry(
+    target: InstallTarget, manifest: dict[str, object], repo_root: Path
 ) -> dict[str, object] | None:
-    agents = manifest.get("agents")
-    if not isinstance(agents, dict):
+    entries = manifest.get(_manifest_section(target))
+    if not isinstance(entries, dict):
         return None
-    entry = agents.get(dest.name)
+    entry = entries.get(target.destination.name)
     if not isinstance(entry, dict):
         return None
     src = entry.get("source")
     if isinstance(src, str) and _is_inside_repo(Path(src), repo_root):
         return entry
     return None
+
+
+def _set_managed_file_entry(
+    target: InstallTarget, manifest: dict[str, object], digest: str
+) -> None:
+    section = _manifest_section(target)
+    entries = manifest.get(section)
+    if not isinstance(entries, dict):
+        entries = {}
+        manifest[section] = entries
+    entries[target.destination.name] = {
+        "source": str(target.source),
+        "digest": digest,
+    }
+
+
+def _pop_managed_file_entry(
+    target: InstallTarget, manifest: dict[str, object]
+) -> bool:
+    entries = manifest.get(_manifest_section(target))
+    if isinstance(entries, dict) and target.destination.name in entries:
+        entries.pop(target.destination.name, None)
+        return True
+    return False
 
 
 def _make_agy_installed_lookup(plugin_cli: PluginCli | None):
@@ -397,7 +441,7 @@ def check_status(
                     synced = False
                     lines.append(f"[outdated] {target.kind} (copy): {dest}")
         elif not target.is_dir and dest.is_file():
-            entry = _is_managed_copy_agent(dest, manifest, repo_root)
+            entry = _get_managed_file_entry(target, manifest, repo_root)
             if entry is None:
                 synced = False
                 lines.append(f"[conflict] {target.kind}: {dest} exists (unmanaged file)")
@@ -518,7 +562,7 @@ def install_targets(
     force: bool = False,
     plugin_cli: Any = _UNSET,
 ) -> tuple[int, list[str], list[str]]:
-    """Install skills, agents, and plugins into <gemini_dir>/config/."""
+    """Install skills, agents, rules, and plugins into <gemini_dir>/config/."""
     if mode not in ("symlink", "copy"):
         return 1, [], [f"Unsupported install mode '{mode}' (use 'symlink' or 'copy')."]
 
@@ -553,15 +597,23 @@ def install_targets(
                 if not dry_run:
                     shutil.rmtree(dest)
                     dest.symlink_to(target.source)
-            elif not target.is_dir and dest.is_file() and _is_managed_copy_agent(dest, manifest, repo_root):
+            elif not target.is_dir and dest.is_file() and _get_managed_file_entry(target, manifest, repo_root):
                 lines.append(f"{prefix}[switch]     {target.kind}: {dest} -> {target.source}")
                 if not dry_run:
                     dest.unlink()
                     dest.symlink_to(target.source)
-                    agents_map = manifest.get("agents")
-                    if isinstance(agents_map, dict):
-                        agents_map.pop(dest.name, None)
+                    if _pop_managed_file_entry(target, manifest):
                         manifest_changed = True
+            elif not target.is_dir and dest.is_file():
+                if not force:
+                    errors.append(
+                        f"Cannot overwrite unmanaged file at {dest}; remove or move it manually, or pass --force to replace."
+                    )
+                    continue
+                lines.append(f"{prefix}[replace]    {target.kind}: {dest} -> {target.source}")
+                if not dry_run:
+                    dest.unlink()
+                    dest.symlink_to(target.source)
             elif dest.exists():
                 errors.append(
                     f"Cannot overwrite unmanaged target at {dest}; remove or move it manually."
@@ -636,19 +688,21 @@ def install_targets(
                 if not dry_run:
                     dest.unlink()
                     shutil.copy2(target.source, dest)
-                    agents_map = manifest.setdefault("agents", {})
-                    if isinstance(agents_map, dict):
-                        agents_map[dest.name] = {
-                            "source": str(target.source),
-                            "digest": digest,
-                        }
-                        manifest_changed = True
+                    _set_managed_file_entry(target, manifest, digest)
+                    manifest_changed = True
             elif dest.is_file():
-                entry = _is_managed_copy_agent(dest, manifest, repo_root)
+                entry = _get_managed_file_entry(target, manifest, repo_root)
                 if entry is None:
-                    errors.append(
-                        f"Cannot overwrite unmanaged file at {dest}; remove or move it manually."
-                    )
+                    if not force:
+                        errors.append(
+                            f"Cannot overwrite unmanaged file at {dest}; remove or move it manually, or pass --force to replace."
+                        )
+                        continue
+                    lines.append(f"{prefix}[replace]    {target.kind}: {dest}")
+                    if not dry_run:
+                        shutil.copy2(target.source, dest)
+                        _set_managed_file_entry(target, manifest, digest)
+                        manifest_changed = True
                     continue
                 if entry.get("digest") == digest and _compute_file_digest(dest) == digest:
                     lines.append(f"[up to date] {target.kind}: {dest}")
@@ -656,7 +710,7 @@ def install_targets(
                 lines.append(f"{prefix}[update]     {target.kind}: {dest}")
                 if not dry_run:
                     shutil.copy2(target.source, dest)
-                    entry["digest"] = digest
+                    _set_managed_file_entry(target, manifest, digest)
                     manifest_changed = True
             elif dest.exists():
                 errors.append(
@@ -667,13 +721,8 @@ def install_targets(
                 if not dry_run:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(target.source, dest)
-                    agents_map = manifest.setdefault("agents", {})
-                    if isinstance(agents_map, dict):
-                        agents_map[dest.name] = {
-                            "source": str(target.source),
-                            "digest": digest,
-                        }
-                        manifest_changed = True
+                    _set_managed_file_entry(target, manifest, digest)
+                    manifest_changed = True
 
     if manifest_changed and not dry_run:
         _write_manifest(gemini_dir, manifest)
@@ -741,13 +790,11 @@ def uninstall_targets(
             else:
                 lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
         elif not target.is_dir and dest.is_file():
-            if _is_managed_copy_agent(dest, manifest, repo_root) is not None:
+            if _get_managed_file_entry(target, manifest, repo_root) is not None:
                 lines.append(f"{prefix}[remove]     {target.kind}: {dest}")
                 if not dry_run:
                     dest.unlink()
-                    agents_map = manifest.get("agents")
-                    if isinstance(agents_map, dict):
-                        agents_map.pop(dest.name, None)
+                    if _pop_managed_file_entry(target, manifest):
                         manifest_changed = True
             else:
                 lines.append(f"[skip]       {target.kind}: {dest} is unmanaged")
@@ -803,7 +850,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Replace conflicting existing symlinks (never deletes unmanaged files).",
+        help="Replace conflicting symlinks and unmanaged files (never deletes unmanaged directories).",
     )
     return parser.parse_args(argv)
 

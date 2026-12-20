@@ -39,6 +39,11 @@ def _make_sample_repo(root: Path) -> Path:
         "---\nname: refactorer\n---\n", encoding="utf-8"
     )
 
+    (repo / "rules").mkdir(parents=True)
+    (repo / "rules" / "GEMINI.md").write_text(
+        "# Global Rules\n\n- Keep it clean.\n", encoding="utf-8"
+    )
+
     (repo / "plugins" / "atdd-kit" / "skills" / "whats-next" / "scripts").mkdir(
         parents=True
     )
@@ -191,10 +196,18 @@ class InstallTests(unittest.TestCase):
             agent_dest.parent.mkdir(parents=True)
             agent_dest.write_text("manual file", encoding="utf-8")
 
+            unmanaged_dir = gemini / "config" / "agents" / "refactorer.md"
+            unmanaged_dir.mkdir(parents=True)
+            (unmanaged_dir / "keep.txt").write_text("keep", encoding="utf-8")
+
             code, _, errors = install.install_targets(repo, gemini, mode="symlink", force=False)
             self.assertEqual(code, 1)
             self.assertTrue(any("Conflicting symlink" in e for e in errors))
+            self.assertTrue(any("unmanaged file" in e for e in errors))
             self.assertTrue(any("unmanaged target" in e for e in errors))
+            self.assertEqual(Path(os.readlink(skill_dest)).resolve(), other.resolve())
+            self.assertEqual(agent_dest.read_text(encoding="utf-8"), "manual file")
+            self.assertTrue((unmanaged_dir / "keep.txt").is_file())
 
             code2, _, errors2 = install.install_targets(repo, gemini, mode="symlink", force=True)
             self.assertEqual(code2, 1)
@@ -202,7 +215,14 @@ class InstallTests(unittest.TestCase):
                 Path(os.readlink(skill_dest)).resolve(),
                 (repo / "skills" / "git-commit").resolve(),
             )
-            self.assertEqual(agent_dest.read_text(encoding="utf-8"), "manual file")
+            self.assertTrue(agent_dest.is_symlink())
+            self.assertEqual(
+                Path(os.readlink(agent_dest)).resolve(),
+                (repo / "agents" / "code-reviewer.md").resolve(),
+            )
+            self.assertTrue(unmanaged_dir.is_dir())
+            self.assertTrue((unmanaged_dir / "keep.txt").is_file())
+            self.assertTrue(any("unmanaged target" in e for e in errors2))
 
     def test_copy_mode_preserves_self_contained_plugin_lib_and_detects_updates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -394,6 +414,226 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(any("[update]     plugin (agy)" in line for line in mig_copy_lines))
             self.assertFalse((plugin_dest / install.MARKER_FILENAME).exists())
             self.assertEqual(fake_cli.calls, [("install", "atdd-kit", False)])
+
+    def test_discover_targets_includes_rule_only_when_rules_gemini_md_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "agent-kit"
+            gemini = root / ".gemini"
+            repo.mkdir()
+
+            self.assertEqual(install.discover_targets(repo, gemini), [])
+
+            rules_file = repo / "rules" / "GEMINI.md"
+            rules_file.parent.mkdir(parents=True)
+            rules_file.write_text("# Global Rules\n", encoding="utf-8")
+
+            targets = install.discover_targets(repo, gemini)
+            self.assertEqual(len(targets), 1)
+            self.assertEqual(targets[0].kind, "rule")
+            self.assertEqual(targets[0].source, rules_file.resolve())
+            self.assertEqual(targets[0].destination, gemini / "config" / "GEMINI.md")
+            self.assertFalse(targets[0].is_dir)
+
+    def test_copy_mode_tracks_updates_and_uninstalls_global_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_src = repo / "rules" / "GEMINI.md"
+            rule_dest = gemini / "config" / "GEMINI.md"
+            manifest_path = gemini / "config" / install.MANIFEST_FILENAME
+
+            code, _, errors = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(rule_dest.is_file() and not rule_dest.is_symlink())
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# Global Rules\n\n- Keep it clean.\n")
+
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertIn("GEMINI.md", manifest.get("rules", {}))
+
+            rule_src.write_text("# Global Rules\n\n- Updated rule.\n", encoding="utf-8")
+            synced, status_lines, _ = install.check_status(repo, gemini)
+            self.assertFalse(synced)
+            self.assertTrue(any("[outdated] rule" in line for line in status_lines))
+
+            upd_code, upd_lines, upd_errors = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(upd_code, 0)
+            self.assertEqual(upd_errors, [])
+            self.assertTrue(any("[update]     rule" in line for line in upd_lines))
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# Global Rules\n\n- Updated rule.\n")
+
+            ucode, _, uerrors = install.uninstall_targets(repo, gemini)
+            self.assertEqual(ucode, 0)
+            self.assertEqual(uerrors, [])
+            self.assertFalse(rule_dest.exists())
+            self.assertFalse(manifest_path.exists())
+
+    def test_copy_mode_detects_local_drift_in_managed_global_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_dest = gemini / "config" / "GEMINI.md"
+
+            install.install_targets(repo, gemini, mode="copy")
+            rule_dest.write_text("# Local Drift\n", encoding="utf-8")
+
+            synced, status_lines, _ = install.check_status(repo, gemini)
+            self.assertFalse(synced)
+            self.assertTrue(any("[outdated] rule" in line for line in status_lines))
+
+            code, lines, errors = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[update]     rule" in line for line in lines))
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# Global Rules\n\n- Keep it clean.\n")
+
+    def test_copy_mode_persists_manifest_when_only_rules_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "agent-kit"
+            gemini = root / ".gemini"
+            rule_src = repo / "rules" / "GEMINI.md"
+            rule_src.parent.mkdir(parents=True)
+            rule_src.write_text("# Rules Only\n", encoding="utf-8")
+            manifest_path = gemini / "config" / install.MANIFEST_FILENAME
+
+            code, _, errors = install.install_targets(repo, gemini, mode="copy")
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(manifest_path.is_file())
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(list(manifest.keys()), ["rules"])
+
+            synced, _, _ = install.check_status(repo, gemini)
+            self.assertTrue(synced)
+
+            ucode, _, uerrors = install.uninstall_targets(repo, gemini)
+            self.assertEqual(ucode, 0)
+            self.assertEqual(uerrors, [])
+            self.assertFalse(manifest_path.exists())
+
+    def test_symlink_mode_installs_switches_from_copy_and_uninstalls_global_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_src = (repo / "rules" / "GEMINI.md").resolve()
+            rule_dest = gemini / "config" / "GEMINI.md"
+            manifest_path = gemini / "config" / install.MANIFEST_FILENAME
+
+            install.install_targets(repo, gemini, mode="copy")
+            manifest_before = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertIn("GEMINI.md", manifest_before.get("rules", {}))
+
+            code, lines, errors = install.install_targets(repo, gemini, mode="symlink")
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[switch]     rule" in line for line in lines))
+            self.assertTrue(rule_dest.is_symlink())
+            self.assertEqual(Path(os.readlink(rule_dest)).resolve(), rule_src)
+            self.assertFalse(manifest_path.exists())
+
+            ucode, _, uerrors = install.uninstall_targets(repo, gemini)
+            self.assertEqual(ucode, 0)
+            self.assertEqual(uerrors, [])
+            self.assertFalse(rule_dest.exists())
+
+    def test_unmanaged_global_rules_preserved_without_force_and_skipped_on_uninstall(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_dest = gemini / "config" / "GEMINI.md"
+            rule_dest.parent.mkdir(parents=True)
+            rule_dest.write_text("# User Rules\n", encoding="utf-8")
+
+            synced, status_lines, _ = install.check_status(repo, gemini)
+            self.assertFalse(synced)
+            self.assertTrue(any("[conflict] rule" in line for line in status_lines))
+
+            for mode in ("copy", "symlink"):
+                code, _, errors = install.install_targets(repo, gemini, mode=mode, force=False)
+                self.assertEqual(code, 1)
+                self.assertTrue(any("unmanaged file" in err for err in errors))
+                self.assertTrue(rule_dest.is_file() and not rule_dest.is_symlink())
+                self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# User Rules\n")
+
+            ucode, ulines, uerrors = install.uninstall_targets(repo, gemini)
+            self.assertEqual(ucode, 0)
+            self.assertEqual(uerrors, [])
+            self.assertTrue(any("[skip]       rule" in line for line in ulines))
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# User Rules\n")
+
+    def test_force_adopts_unmanaged_global_rules_in_copy_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_dest = gemini / "config" / "GEMINI.md"
+            rule_dest.parent.mkdir(parents=True)
+            rule_dest.write_text("# User Rules\n", encoding="utf-8")
+
+            dry_code, dry_lines, dry_errors = install.install_targets(
+                repo, gemini, mode="copy", force=True, dry_run=True
+            )
+            self.assertEqual(dry_code, 0)
+            self.assertEqual(dry_errors, [])
+            self.assertTrue(any("[dry-run] [replace]    rule" in line for line in dry_lines))
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# User Rules\n")
+
+            code, lines, errors = install.install_targets(repo, gemini, mode="copy", force=True)
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[replace]    rule" in line for line in lines))
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# Global Rules\n\n- Keep it clean.\n")
+
+            synced, status_lines, _ = install.check_status(repo, gemini)
+            self.assertTrue(synced)
+            self.assertTrue(all(line.startswith("[ok]") for line in status_lines))
+
+    def test_force_adopts_unmanaged_global_rules_in_symlink_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_src = (repo / "rules" / "GEMINI.md").resolve()
+            rule_dest = gemini / "config" / "GEMINI.md"
+            rule_dest.parent.mkdir(parents=True)
+            rule_dest.write_text("# User Rules\n", encoding="utf-8")
+
+            dry_code, dry_lines, dry_errors = install.install_targets(
+                repo, gemini, mode="symlink", force=True, dry_run=True
+            )
+            self.assertEqual(dry_code, 0)
+            self.assertEqual(dry_errors, [])
+            self.assertTrue(any("[dry-run] [replace]    rule" in line for line in dry_lines))
+            self.assertFalse(rule_dest.is_symlink())
+            self.assertEqual(rule_dest.read_text(encoding="utf-8"), "# User Rules\n")
+
+            code, lines, errors = install.install_targets(repo, gemini, mode="symlink", force=True)
+            self.assertEqual(code, 0)
+            self.assertEqual(errors, [])
+            self.assertTrue(any("[replace]    rule" in line for line in lines))
+            self.assertTrue(rule_dest.is_symlink())
+            self.assertEqual(Path(os.readlink(rule_dest)).resolve(), rule_src)
+
+    def test_force_refuses_unmanaged_directory_in_copy_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _make_sample_repo(root)
+            gemini = root / ".gemini"
+            rule_dest = gemini / "config" / "GEMINI.md"
+            rule_dest.mkdir(parents=True)
+            (rule_dest / "keep.txt").write_text("keep", encoding="utf-8")
+
+            code, _, errors = install.install_targets(repo, gemini, mode="copy", force=True)
+            self.assertEqual(code, 1)
+            self.assertTrue(any("unmanaged target" in err for err in errors))
+            self.assertTrue(rule_dest.is_dir())
+            self.assertTrue((rule_dest / "keep.txt").is_file())
 
 
 if __name__ == "__main__":

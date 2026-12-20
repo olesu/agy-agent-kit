@@ -1,7 +1,7 @@
 # agent-kit
 
-Centralized, version-controlled Antigravity customizations: global skills,
-agents, and plugins paired with concise project-local `GEMINI.md` and
+Centralized, version-controlled Antigravity customizations: global rules,
+skills, agents, and plugins paired with concise project-local `GEMINI.md` and
 `.agents/project.json` configuration.
 
 ## Repository Layout
@@ -15,6 +15,8 @@ agent-kit/
 │   ├── swift-hexagonal-rules.md    # Swift/SwiftUI Hexagonal & Swift Testing rules
 │   ├── swift-verify.sh             # Starter SwiftPM/Xcode verification script
 │   └── swiftlint-hexagonal.yml     # Starter SwiftLint Hexagonal & test rules
+├── rules/
+│   └── GEMINI.md               # Global Antigravity rules
 ├── skills/
 │   ├── git-commit/             # Global Conventional Commit skill
 │   └── shell-script/           # Global structured Bash 3.2 scripting skill
@@ -56,10 +58,11 @@ python3 -B install.py --status
 ```
 
 Copy mode is the default: `install.py` installs/updates `plugins/*` via
-`agy plugin install` and syncs global `skills/` and `agents/` as managed copies
-(vendoring `lib/agent_kit_common.py` for standalone skills and tracking copies
-via `.agent-kit-managed` and `.agent-kit-manifest.json`). Pass `--mode symlink`
-if you prefer live symlinks instead of copies.
+`agy plugin install` and syncs global `rules/GEMINI.md`, `skills/`, and
+`agents/` as managed copies (vendoring `lib/agent_kit_common.py` for standalone
+skills and tracking copies via `.agent-kit-managed` and
+`.agent-kit-manifest.json`). Pass `--force` to adopt an existing unmanaged
+file, or `--mode symlink` if you prefer live symlinks instead of copies.
 
 To uninstall cleanly later:
 
