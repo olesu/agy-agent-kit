@@ -20,17 +20,18 @@ state.
 
 1. Read the active repository's `GEMINI.md` (and `AGENTS.md` if present) for
    architecture layers, stack rules, and gate constraints.
-2. Treat the prompt-supplied diff and Layer-Diff Gate report as primary input
-   (do not re-run `git diff` or `check_layer_diff` unless omitted), reading
-   full files only when surrounding context is needed.
-3. Evaluate across four axes (applying `implement-spec` canonical boundary,
-   security, and testing standards when reviewing ATDD work):
-   - **Architecture & Boundaries:** Verify layer isolation, thin UI/drivers,
-     Functional Core / Imperative Shell decomposition, and the Layer-Diff Gate
-     report / protected-path overrides.
+2. Treat any prompt-supplied diff and gate report as primary input (do not
+   re-run `git diff` or gate scripts unless omitted), reading full files only
+   when surrounding context is needed.
+3. Evaluate across four axes (applying repo rules and any caller-supplied
+   workflow standards):
+   - **Architecture & Boundaries:** Verify layer isolation, Separation of
+     Concerns, Functional Core / Imperative Shell decomposition, thin
+     presentation/edge layers, and any supplied gate report or protected-path
+     constraints.
    - **Correctness, Concurrency & Security:** Check concurrency safety, wrapped
-     adapter boundary errors, safe protocol error handling, cancellation
-     handling, minimal DTO decoding, auth request caching, and secret redaction.
+     boundary errors, safe protocol error handling, cancellation handling,
+     minimal DTO decoding, auth request caching, and secret redaction.
    - **Simplicity & YAGNI:** Flag duplicated logic, unnecessary abstractions,
      overly complex functions, speculative code, and bundled concerns in
      large/growing production or test-infrastructure files (fake servers,

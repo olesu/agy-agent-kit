@@ -200,7 +200,7 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 2. **Conditional Refactor (`refactorer`):**
    - **Skip `refactorer`** for trivial diffs (e.g., DSL/driver-only wiring or
      clean single-file changes roughly `<= 30` lines).
-   - **Invoke `refactorer`** (`Model: "inherit"`, following `refactor`) only for
+   - **Invoke `refactorer`** (`Model: "inherit"`) only for
      non-trivial diffs (multi-file changes, new domain/adapter/UI logic, or
      visible duplication/coupling). Pass the confirmed-green status, changed
      file paths, and fast test command; `refactorer` runs fast targeted tests

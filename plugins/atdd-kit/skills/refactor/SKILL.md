@@ -1,58 +1,40 @@
 ---
 name: refactor
 description: >-
-  Safely refactors code to improve readability, separation of concerns, and
-  decoupling without changing observable behavior, while preserving Hexagonal
-  boundaries and running the repository verification and review gates.
+  Runs standalone ATDD and Hexagonal Tidy refactors by scoping the structural
+  change, delegating green-to-green edits to refactorer, and running full
+  verification, check_layer_diff in tidy mode, and the ATDD review gate. Use
+  only in ATDD or Hexagonal repositories.
 ---
 
-# Safe Refactoring Workflow
+# ATDD Standalone Tidy Workflow
 
-Use this skill for `[Tidy]` structural work—both post-green refactoring and
-standalone pre-feature prep passes (e.g., extracting a seam/port, renaming, or
-reorganizing before a behavioral or boundary slice)—without
-changing observable functionality. Read the active repository's `GEMINI.md` for
-layer paths, language/concurrency rules, and test/verify commands.
+Use this skill for standalone `[Tidy]` structural work in ATDD / Hexagonal
+repositories (such as pre-feature seam extraction, renaming, or reorganizing
+with zero behavior change). General refactoring principles and green-to-green
+rules live in `refactorer`.
 
-## Objectives
+## Steps
 
-1. **Readability:** Clarify intent with small, single-purpose functions, shallow
-   nesting, early returns, and domain-accurate naming; remove duplication and
-   dead code.
-2. **Separation of Concerns:** Keep domain logic focused on business rules and
-   use-case orchestration, adapters on wire/storage translation, UI on
-   presentation state, and test DSL/drivers on thin test translation; apply
-   the same cohesion bar to test infrastructure (fake servers, harnesses,
-   test doubles), treating large or growing files as a bundled-concern smell
-   rather than enforcing arbitrary line caps.
-3. **Reduce Coupling:** Depend on narrow domain ports rather than concrete
-   adapters or fat interfaces; eliminate hidden side effects and redundant
-   aliases.
-
-## Guardrails
-
-- **Tidy First? (Pre-Task Prep):** Scope pre-task tidying strictly to the
-  seam needed for the upcoming slice (no speculative whole-file cleanup), stop
-  for review/commit after tidying, and confirm the target task is simpler
-  before layering behavioral edits on top.
-- **Green-to-Green Without Redundant Full Runs:**
-  - Post-green from `implement-spec`: trust the caller's confirmed-green
-    baseline, verify each small structural change with fast targeted tests, and
-    leave the single final full verification run to `implement-spec`.
-  - Standalone `[Tidy]`: confirm a green baseline with fast targeted tests on
-    a clean working tree (or full verification if unsure), run fast targeted
-    tests after each structural edit, and run full verification plus
-    `check_layer_diff` (`mode: "tidy"`) once at the end.
-- **Zero Behavior Change:** Never mix feature work or bug fixes with
-  refactoring, and never weaken assertions or edit acceptance specs to make a
-  refactor pass.
-- **Wide Mechanical `[Tidy]` Sweeps Allowed:** High file or line counts are
-  valid in a single `[Tidy]` iteration when applying one uniform structural
-  transformation with zero behavior change and all existing tests stay green.
-- **Architecture & Hygiene (`GEMINI.md`):** Preserve Hexagonal boundaries,
-  strict concurrency rules, boundary error contracts, and minimal DTO decoding.
-- **Standalone Review Gate:** For standalone `[Tidy]`, once full verification
-  and `check_layer_diff` (`mode: "tidy"`) pass, capture the diff and gate
-  report and pass both directly to `code-reviewer` (`Model: "flash"`, running
-  `atdd-reviewer` with `Model: "flash"` in parallel if specs, DSL, or drivers
-  changed) before stopping for human review.
+1. **Scope the `[Tidy]` Pass:**
+   - Read the active repository's `GEMINI.md` and `.agents/project.json` for
+     layer paths, language/concurrency rules, and verification commands.
+   - For pre-feature **Tidy First?** prep, scope strictly to the seam needed
+     for the upcoming slice (no speculative whole-file cleanup).
+   - Wide mechanical `[Tidy]` sweeps are valid for one uniform
+     zero-behavior-change transformation while all existing tests stay green.
+2. **Execute via `refactorer`:**
+   - Invoke `refactorer` (`Model: "inherit"`) with the target scope, fast test
+     command, and Hexagonal boundary, concurrency, and hygiene constraints from
+     `GEMINI.md`.
+   - Never mix behavioral edits into `[Tidy]`, and never edit or weaken
+     acceptance specs or lint configs without explicit user approval.
+3. **Verify & Layer-Diff Gate:**
+   - Run the repository's full verification script once, then call
+     `check_layer_diff` (`mode: "tidy"`).
+4. **Review Gate & Handoff:**
+   - Capture the diff and Layer-Diff Gate report and pass both directly to
+     `code-reviewer` (`Model: "flash"`). Run `atdd-reviewer` (`Model: "flash"`)
+     in parallel if specs, DSL, or drivers changed.
+   - Stop for human review and commit before layering any behavioral slice on
+     top.
