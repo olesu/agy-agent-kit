@@ -20,7 +20,8 @@ agent-kit/
 ├── skills/
 │   ├── code-critique/          # Global beautiful/ugly code critique skill
 │   ├── git-commit/             # Global Conventional Commit skill
-│   └── shell-script/           # Global structured Bash 3.2 scripting skill
+│   ├── shell-script/           # Global structured Bash 3.2 scripting skill
+│   └── software-design/        # Global up-front design skill (+ Python/Swift refs)
 ├── agents/
 │   ├── code-reviewer.md        # Global read-only code reviewer
 │   └── refactorer.md           # Global green-to-green refactorer

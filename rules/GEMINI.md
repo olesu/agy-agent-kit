@@ -9,15 +9,9 @@
   followed by a behavioral fix or feature), execute only one reviewable stage
   per turn, verify it, and stop for user review and commit before starting the
   next stage—unless the user explicitly asks to batch multiple stages together.
-- Before proposing stages for structural refactors, inspect the module
-  import/dependency graph and existing boundaries so the plan converges on high
-  cohesion, loose coupling, and clean abstractions.
-- Slice multi-caller refactors and API replacements along architectural
-  verticals so each stage is independently green and committable—prefer
-  parallel-change (expand-and-contract): (1) introduce the new seam while
-  keeping the old API green, (2) migrate one caller/vertical per stage, and
-  (3) remove the obsolete API and migrate its legacy tests in a final cleanup
-  stage.
+- When planning non-trivial features, new modules or APIs, multi-file changes,
+  or structural refactors (outside an active `three-amigos` or `implement-spec`
+  workflow), use the `software-design` skill before writing code.
 - Keep unit tests short and focused: each test should verify one and only one
   behavior or edge case whenever practical (extract small setup helpers when
   fixture boilerplate repeats instead of combining scenarios into one test).
