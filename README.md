@@ -18,6 +18,7 @@ agent-kit/
 ├── rules/
 │   └── GEMINI.md               # Global Antigravity rules
 ├── skills/
+│   ├── code-critique/          # Global beautiful/ugly code critique skill
 │   ├── git-commit/             # Global Conventional Commit skill
 │   └── shell-script/           # Global structured Bash 3.2 scripting skill
 ├── agents/
