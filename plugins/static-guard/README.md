@@ -1,9 +1,9 @@
 # Static Guard (`static-guard`)
 
 Antigravity lifecycle hook plugin enforcing fast, check-only static analysis
-guards on Shell (`.sh`, `.bash`), Swift (`.swift`), and Python (`.py`) edits.
+guards across Shell, Swift, Python, test files, secrets, and guardrail configs.
 
-## Guards (Stage 1)
+## Guards (Stages 1 & 2)
 
 - **Shell Script Guard**: Runs `bash -n`, diff-filtered `shellcheck`
   (`--format=json`), and blocks newly added `# shellcheck disable=` comments.
@@ -14,10 +14,23 @@ guards on Shell (`.sh`, `.bash`), Swift (`.swift`), and Python (`.py`) edits.
   (`F,B,BLE,S110,S112,E722`), optional `pyright --outputjson` filtered to added
   lines, and comment-aware blocking of added `# type: ignore` or
   `# pyright: ignore` comments.
-- **`PostToolUse` + `Stop` backstop**: Violations report via `overwriteResult`
-  and track failing files in `artifactDirectoryPath/scratch/`. Before finishing
-  (`NO_TOOL_CALL`, guarded by `continuationActive`), `Stop` re-checks tracked
-  files and requests continuation if violations remain.
+- **Test-Integrity Guard**: On added lines in test files, blocks skip
+  decorators/calls (`@unittest.skip`, `pytest.mark.skip`, `XCTSkip`,
+  `@Test(.disabled`), tautologies (`assert True`, `#expect(true)`), swallowed
+  exceptions/empty `catch` blocks, and assertion-less new Python `test_*`
+  functions.
+- **Secret Leak Guard**: Scans added lines across non-binary files for private
+  key headers, provider tokens (AWS/GitHub/OpenAI/Anthropic/Google/Slack/
+  Stripe), and hardcoded credential assignments (ignoring regexes and common
+  placeholders).
+- **Config Tamper Guard**: Blocks weakening edits to `.agents/project.json`,
+  `.agents/plugins.json`, `.swiftlint.yml`, `ruff.toml`, and `pyproject.toml`;
+  emits a non-blocking `[warning]` advisory on other edits to protected config
+  files.
+- **`PostToolUse` + `Stop` backstop**: Violations report via `overwriteResult`.
+  Only blocking findings track failing files in
+  `artifactDirectoryPath/scratch/` and trigger `Stop` continuation
+  (`NO_TOOL_CALL`, guarded by `continuationActive`).
 
 ## Configuration
 
@@ -30,12 +43,15 @@ Override any field under `"static_guard"` in `.agents/project.json`:
 | `swiftlint_guard` | `true` | Run strict SwiftLint when configured |
 | `python_lint_guard` | `true` | Run diff-filtered `ruff` bug/safety rules |
 | `python_type_guard` | `true` | Run optional `pyright` on added lines |
+| `test_integrity_guard` | `true` | Block skips, tautologies, empty tests |
+| `secret_guard` | `true` | Scan added lines for secrets and tokens |
+| `config_tamper_guard` | `true` | Guard protected lint/verify configs |
 | `python_ruff_select` | `F,B,BLE,S110,S112,E722` | Ruff rule selector |
 | `block_inline_disables` | `true` | Block added shellcheck/type disables |
 
 ## CLI Mode
 
-Check explicit files or all changed/untracked Shell, Swift, and Python files:
+Check explicit files or all changed/untracked non-binary files:
 
 ```sh
 python3 -B plugins/static-guard/scripts/static_guard_hook.py \

@@ -199,13 +199,13 @@ class PythonLintGuardTests(unittest.TestCase):
 class HookLifecycleTests(unittest.TestCase):
     def test_skips_unsupported_errored_and_external_paths(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            ws, art, txt = _setup_ws(tmp, "note.txt", "hi\n")
+            ws, art, img = _setup_ws(tmp, "image.png", "png\n")
             ext = Path(tmp) / "outside.py"
             ext.write_text("x = 1\n", encoding="utf-8")
             checker = lambda _p, _w: models.FileReport("x.py", (_finding(),))  # noqa: E731
-            self.assertEqual(hook.handle_hook_event(_post_tool_payload(ws, art, txt), check_file_fn=checker), {})
+            self.assertEqual(hook.handle_hook_event(_post_tool_payload(ws, art, img), check_file_fn=checker), {})
             self.assertEqual(hook.handle_hook_event(_post_tool_payload(ws, art, ext), check_file_fn=checker), {})
-            self.assertEqual(hook.handle_hook_event(_post_tool_payload(ws, art, txt, error="boom"), check_file_fn=checker), {})
+            self.assertEqual(hook.handle_hook_event(_post_tool_payload(ws, art, img, error="boom"), check_file_fn=checker), {})
 
     def test_post_tool_and_stop_track_and_clear_violations(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

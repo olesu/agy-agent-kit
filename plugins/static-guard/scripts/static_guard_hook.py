@@ -19,8 +19,8 @@ for _path in (str(_SCRIPTS_DIR), str(_LIB_DIR)):
     if Path(_path).is_dir() and _path not in sys.path:
         sys.path.insert(0, _path)
 
-from agent_kit_common import load_repo_config  # noqa: E402
-from guard_models import FileReport, StaticGuardPolicy, format_report, load_policy  # noqa: E402
+from guard_dispatch import BINARY_SUFFIXES, check_file, is_guardable_file  # noqa: E402
+from guard_models import FileReport, format_report  # noqa: E402
 from guard_state import (  # noqa: E402
     STATE_FILENAME,
     collect_changed_files,
@@ -30,17 +30,11 @@ from guard_state import (  # noqa: E402
     is_inside,
     opt_str,
     opt_str_list,
-    read_git_baseline,
-    read_git_diff,
     sync_remaining_state,
     update_failing,
 )
-from python_lint_guard import check_python_file  # noqa: E402
-from shell_guard import check_shell_file  # noqa: E402
-from swiftlint_guard import check_swift_file  # noqa: E402
 
 
-SUPPORTED_SUFFIXES = frozenset({".sh", ".bash", ".swift", ".py"})
 CheckFileFn = Callable[[Path, Path], FileReport | None]
 
 __all__ = [
@@ -53,55 +47,6 @@ __all__ = [
 ]
 
 
-def _is_supported_file(path: Path | None) -> bool:
-    return (
-        path is not None
-        and path.suffix.lower() in SUPPORTED_SUFFIXES
-        and path.is_file()
-    )
-
-
-def _dispatch_guards(
-    file_path: Path,
-    rel_path: str,
-    workspace_root: Path,
-    policy: StaticGuardPolicy,
-) -> FileReport | None:
-    suffix = file_path.suffix.lower()
-    if suffix == ".swift":
-        findings = check_swift_file(file_path, workspace_root, policy)
-        return FileReport(rel_path=rel_path, findings=findings)
-    try:
-        current_source = file_path.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    baseline_source = read_git_baseline(workspace_root, rel_path)
-    diff_text = None if baseline_source is None else read_git_diff(workspace_root, rel_path)
-    if suffix in {".sh", ".bash"}:
-        findings = check_shell_file(
-            file_path, current_source, baseline_source, diff_text, policy
-        )
-    else:
-        findings = check_python_file(
-            rel_path, workspace_root, current_source, baseline_source, diff_text, policy
-        )
-    return FileReport(rel_path=rel_path, findings=findings)
-
-
-def check_file(file_path: Path, workspace_root: Path) -> FileReport | None:
-    """Run applicable Stage 1 static guards on one source file."""
-    if not _is_supported_file(file_path):
-        return None
-    try:
-        policy = load_policy(load_repo_config(workspace_root))
-    except ValueError:
-        return None
-    if not policy.enabled:
-        return None
-    rel_path = file_path.resolve().relative_to(workspace_root.resolve()).as_posix()
-    return _dispatch_guards(file_path, rel_path, workspace_root, policy)
-
-
 def _resolve_post_tool_target(payload: Mapping[str, Any]) -> tuple[Path, Path] | None:
     if payload.get("error"):
         return None
@@ -110,7 +55,7 @@ def _resolve_post_tool_target(payload: Mapping[str, Any]) -> tuple[Path, Path] |
         return None
     cwd = opt_str(payload.get("cwd"))
     file_path = extract_edited_path(tool_call, cwd)
-    if file_path is None or not _is_supported_file(file_path):
+    if file_path is None or not is_guardable_file(file_path):
         return None
     workspace_root = find_matching_workspace(
         file_path,
@@ -126,7 +71,7 @@ def handle_post_tool_use(
     *,
     check_file_fn: CheckFileFn = check_file,
 ) -> dict[str, Any]:
-    """Handle PostToolUse hook event for Shell, Swift, and Python edits."""
+    """Handle PostToolUse hook event for all non-binary workspace file edits."""
     target = _resolve_post_tool_target(payload)
     if target is None:
         return {}
@@ -135,13 +80,13 @@ def handle_post_tool_use(
     if report is None or not report.findings:
         update_failing(payload, file_path, None)
         return {}
-    update_failing(payload, file_path, workspace_root)
-    return {
-        "overwriteResult": (
-            "Edit saved, but static-guard reported violations that must be fixed:\n\n"
-            + format_report(report)
-        )
-    }
+    if report.blocking_findings:
+        update_failing(payload, file_path, workspace_root)
+        heading = "Edit saved, but static-guard reported violations that must be fixed:\n\n"
+    else:
+        update_failing(payload, file_path, None)
+        heading = "Edit saved; static-guard advisory:\n\n"
+    return {"overwriteResult": heading + format_report(report)}
 
 
 def _recheck_tracked(
@@ -155,7 +100,7 @@ def _recheck_tracked(
         if not file_path.is_file() or not is_inside(file_path, workspace_root):
             continue
         report = check_file_fn(file_path, workspace_root)
-        if report is None or not report.findings:
+        if report is None or not report.blocking_findings:
             continue
         remaining[raw_file] = failing[raw_file]
         blocks.append(format_report(report))
@@ -200,24 +145,35 @@ def handle_hook_event(
     return {}
 
 
-def _run_targets(
+def _collect_target_reports(
     targets: Sequence[Path],
-    repo_root: Path,
-    stdout: TextIO,
+    resolved_repo: Path,
     check_file_fn: CheckFileFn,
-) -> int:
-    resolved_repo = repo_root.resolve()
+) -> tuple[list[str], bool]:
     reports: list[str] = []
+    has_blocking = False
     for target in targets:
         if not is_inside(target, resolved_repo):
             continue
         report = check_file_fn(target, resolved_repo)
         if report is not None and report.findings:
             reports.append(format_report(report))
+            has_blocking = has_blocking or bool(report.blocking_findings)
+    return reports, has_blocking
+
+
+def _run_targets(
+    targets: Sequence[Path],
+    repo_root: Path,
+    stdout: TextIO,
+    check_file_fn: CheckFileFn,
+) -> int:
+    reports, has_blocking = _collect_target_reports(
+        targets, repo_root.resolve(), check_file_fn
+    )
     if reports:
         stdout.write("\n\n".join(reports) + "\n")
-        return 1
-    return 0
+    return 1 if has_blocking else 0
 
 
 def _run_cli(
@@ -229,12 +185,12 @@ def _run_cli(
     group.add_argument(
         "--check-changed",
         action="store_true",
-        help="Check changed and untracked Shell/Swift/Python files via git status.",
+        help="Check changed and untracked non-binary files via git status.",
     )
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repository root.")
     parsed = parser.parse_args(args_list)
     if parsed.check_changed:
-        targets = collect_changed_files(parsed.repo, SUPPORTED_SUFFIXES)
+        targets = collect_changed_files(parsed.repo, BINARY_SUFFIXES)
         return _run_targets(targets, parsed.repo, stdout, check_file_fn)
     resolved_repo = parsed.repo.resolve()
     targets = [

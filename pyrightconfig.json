@@ -1,0 +1,16 @@
+{
+  "extraPaths": [
+    ".",
+    "lib",
+    "plugins/atdd-kit/scripts",
+    "plugins/atdd-kit/skills/implement-spec/scripts",
+    "plugins/atdd-kit/skills/three-amigos/scripts",
+    "plugins/atdd-kit/skills/whats-next/scripts",
+    "plugins/complexity-guard/scripts",
+    "plugins/markdown-lint/scripts",
+    "plugins/project-kit/scripts",
+    "plugins/project-kit/skills/todo/scripts",
+    "plugins/static-guard/scripts",
+    "skills/git-commit/scripts"
+  ]
+}

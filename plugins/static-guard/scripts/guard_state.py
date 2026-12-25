@@ -153,11 +153,11 @@ def _parse_porcelain_z_paths(raw: str) -> list[str]:
 
 def collect_changed_files(
     repo_root: Path,
-    suffixes: frozenset[str],
+    excluded_suffixes: frozenset[str],
     *,
     git_raw_runner: GitRawRunner = _run_git_raw,
 ) -> list[Path]:
-    """Return sorted existing changed/untracked files matching suffixes."""
+    """Return sorted existing changed/untracked non-binary files."""
     resolved_repo = repo_root.resolve()
     code, stdout = git_raw_runner(
         ["status", "--porcelain", "-z", "-uall"], resolved_repo
@@ -168,7 +168,7 @@ def collect_changed_files(
     for rel in _parse_porcelain_z_paths(stdout):
         candidate = (resolved_repo / rel).resolve()
         if (
-            candidate.suffix.lower() in suffixes
+            candidate.suffix.lower() not in excluded_suffixes
             and "__pycache__" not in candidate.parts
             and candidate.is_file()
             and is_inside(candidate, resolved_repo)

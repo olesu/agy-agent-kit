@@ -21,6 +21,7 @@ class Finding:
     line: int
     code: str
     message: str
+    blocking: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,11 @@ class FileReport:
 
     rel_path: str
     findings: tuple[Finding, ...]
+
+    @property
+    def blocking_findings(self) -> tuple[Finding, ...]:
+        """Return only findings that block Stop and CLI exit codes."""
+        return tuple(item for item in self.findings if item.blocking)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +46,9 @@ class StaticGuardPolicy:
     swiftlint_guard: bool = True
     python_lint_guard: bool = True
     python_type_guard: bool = True
+    test_integrity_guard: bool = True
+    secret_guard: bool = True
+    config_tamper_guard: bool = True
     python_ruff_select: str = DEFAULT_RUFF_SELECT
     block_inline_disables: bool = True
 
@@ -50,6 +59,9 @@ _BOOL_FIELDS: tuple[str, ...] = (
     "swiftlint_guard",
     "python_lint_guard",
     "python_type_guard",
+    "test_integrity_guard",
+    "secret_guard",
+    "config_tamper_guard",
     "block_inline_disables",
 )
 
@@ -127,5 +139,8 @@ def format_report(report: FileReport) -> str:
     """Format a FileReport as concise, actionable diagnostic lines."""
     lines = [f"{report.rel_path}:"]
     for item in report.findings:
-        lines.append(f"  line {item.line} [{item.guard}/{item.code}] {item.message}")
+        tag = "" if item.blocking else " [warning]"
+        lines.append(
+            f"  line {item.line} [{item.guard}/{item.code}]{tag} {item.message}"
+        )
     return "\n".join(lines)
