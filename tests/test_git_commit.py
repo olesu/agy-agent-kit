@@ -8,12 +8,14 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "skills" / "git-commit" / "scripts"))
 
+import commit_guardrails  # noqa: E402
 import git_commit  # noqa: E402
 
 
@@ -184,6 +186,71 @@ class GitCommitTests(unittest.TestCase):
             )
             self.assertEqual(dry_errors, [])
             self.assertIn("Would run: git add -- GEMINI.md", "\n".join(lines))
+
+    def test_check_commit_complexity_skips_non_source_and_missing_script(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+            self.assertEqual(
+                commit_guardrails.check_commit_complexity(repo, ["README.md"]), []
+            )
+            self.assertEqual(
+                commit_guardrails.check_commit_complexity(
+                    repo, ["app.py"], script_resolver=lambda _r: None
+                ),
+                [],
+            )
+
+    def test_check_commit_complexity_blocks_on_nonzero_exit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+            script = repo / "guard.py"
+
+            def fake_run(*_args: object, **_kwargs: object) -> SimpleNamespace:
+                return SimpleNamespace(returncode=1, stdout="app.py: too complex", stderr="")
+
+            errors = commit_guardrails.check_commit_complexity(
+                repo, ["app.py"], script_resolver=lambda _r: script, runner=fake_run
+            )
+            self.assertEqual(len(errors), 1)
+            self.assertIn("too complex", errors[0])
+
+    def test_commit_files_aborts_before_git_add_when_complexity_fails(self) -> None:
+        def no_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
+            raise AssertionError("must not invoke git_runner when complexity fails")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lines, errors = git_commit.commit_files(
+                Path(tmp),
+                "feat: add app",
+                ["app.py"],
+                git_runner=no_git,
+                complexity_checker=lambda _r, _p: ["complexity violation"],
+            )
+        self.assertEqual(lines, [])
+        self.assertEqual(errors, ["complexity violation"])
+
+    def test_resolve_complexity_guard_prefers_repo_local_over_home(self) -> None:
+        rel = Path("plugins/complexity-guard/scripts/complexity_guard_hook.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            home = root / "home"
+            home_script = home / ".gemini" / "config" / rel
+            home_script.parent.mkdir(parents=True)
+            home_script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            self.assertEqual(
+                commit_guardrails.resolve_complexity_guard_script(repo, home_dir=home),
+                home_script,
+            )
+            repo_script = repo / rel
+            repo_script.parent.mkdir(parents=True)
+            repo_script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            self.assertEqual(
+                commit_guardrails.resolve_complexity_guard_script(repo, home_dir=home),
+                repo_script,
+            )
 
 
 if __name__ == "__main__":

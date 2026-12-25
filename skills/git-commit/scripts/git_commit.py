@@ -4,14 +4,14 @@
 from __future__ import annotations
 
 import argparse
-from fnmatch import fnmatch
 from pathlib import Path
-import re
 import sys
 
 sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
 for _parent in _SCRIPT_DIR.parents:
     _lib_dir = _parent / "lib"
     if (_lib_dir / "agent_kit_common.py").is_file():
@@ -21,85 +21,17 @@ for _parent in _SCRIPT_DIR.parents:
 
 from agent_kit_common import (  # noqa: E402
     GitRunner,
-    load_repo_config,
     resolve_git_binary,
     run_git,
 )
-
-
-CONVENTIONAL_COMMIT_RE = re.compile(
-    r"^(feat|fix|refactor|test|chore|docs|style|perf|build|ci)"
-    r"(\([a-z0-9][a-z0-9._/-]*\))?!?: .+"
+from commit_guardrails import (  # noqa: E402
+    CONVENTIONAL_COMMIT_RE,
+    ComplexityChecker,
+    check_commit_complexity,
+    normalize_blocked_globs,
+    validate_commit_message,
+    validate_paths,
 )
-
-BLOCKED_PATH_TOKENS = {".", "./", "-A", "--all"}
-BLOCKED_PATH_PARTS = {"__pycache__", ".DS_Store"}
-BLOCKED_SUFFIXES = (".pyc", ".pyo")
-
-
-def validate_commit_message(subject: str) -> str | None:
-    """Validate Conventional Commit single-line subject format and length."""
-    stripped = subject.strip()
-    if not stripped:
-        return "Commit subject cannot be empty."
-    if "\n" in stripped or "\r" in stripped:
-        return "Commit subject must be a single line (use --body for details)."
-    if len(stripped) > 100:
-        return f"Commit subject exceeds 100 characters ({len(stripped)})."
-    if not CONVENTIONAL_COMMIT_RE.match(stripped):
-        return (
-            "Commit subject must follow Conventional Commits, e.g. "
-            "'feat(scope): summary' or 'chore: summary'."
-        )
-    return None
-
-
-def _normalize_blocked_globs(
-    repo_root: Path, extra_globs: list[str] | None = None
-) -> list[str]:
-    globs: list[str] = []
-    config = load_repo_config(repo_root)
-    raw_globs = config.get("blocked_commit_globs", [])
-    if isinstance(raw_globs, list):
-        for item in raw_globs:
-            if isinstance(item, str) and item.strip():
-                globs.append(item.strip())
-    if extra_globs:
-        for item in extra_globs:
-            if item.strip():
-                globs.append(item.strip())
-    return globs
-
-
-def validate_paths(
-    paths: list[str], *, blocked_globs: list[str] | None = None
-) -> list[str]:
-    """Validate explicit paths against wildcard tokens, cache artifacts, and blocked globs."""
-    errors: list[str] = []
-    if not paths:
-        return ["At least one explicit file path must be provided after '--'."]
-
-    globs = blocked_globs or []
-    for raw in paths:
-        if raw in BLOCKED_PATH_TOKENS or raw.startswith("-"):
-            errors.append(
-                f"Disallowed path argument '{raw}': pass explicit file paths."
-            )
-            continue
-        p = Path(raw)
-        if any(part in BLOCKED_PATH_PARTS for part in p.parts):
-            errors.append(f"Blocked cache/system artifact path: '{raw}'")
-        if p.suffix in BLOCKED_SUFFIXES:
-            errors.append(f"Blocked Python bytecode file: '{raw}'")
-        normalized = p.as_posix()
-        for pattern in globs:
-            if fnmatch(p.name, pattern) or fnmatch(normalized, pattern):
-                errors.append(
-                    f"Blocked path '{raw}' matching blocked_commit_globs pattern '{pattern}'."
-                )
-                break
-
-    return errors
 
 
 def inspect_repo(
@@ -127,60 +59,33 @@ def inspect_repo(
     return lines, errors
 
 
-def commit_files(
+def _validate_commit_request(
     repo_root: Path,
     subject: str,
     paths: list[str],
     *,
-    body: str | None = None,
-    dry_run: bool = False,
-    blocked_globs: list[str] | None = None,
-    git_runner: GitRunner = run_git,
-) -> tuple[list[str], list[str]]:
-    """Validate message and paths, then stage explicit paths and commit."""
+    blocked_globs: list[str] | None,
+    complexity_checker: ComplexityChecker,
+) -> list[str]:
     errors: list[str] = []
-
     msg_error = validate_commit_message(subject)
     if msg_error:
         errors.append(msg_error)
-
     effective_globs = (
         blocked_globs
         if blocked_globs is not None
-        else _normalize_blocked_globs(repo_root)
+        else normalize_blocked_globs(repo_root)
     )
     errors.extend(validate_paths(paths, blocked_globs=effective_globs))
-    if errors:
-        return [], errors
+    if not errors:
+        errors.extend(complexity_checker(repo_root, paths))
+    return errors
 
-    clean_subject = subject.strip()
-    commit_args = ["commit", "-m", clean_subject]
-    if body and body.strip():
-        commit_args.extend(["-m", body.strip()])
 
-    if dry_run:
-        lines = [
-            "=== DRY RUN ===",
-            f"Would run: git add -- {' '.join(paths)}",
-            f"Would run: git {' '.join(commit_args)}",
-        ]
-        return lines, []
-
-    code, _, err = git_runner(["add", "--", *paths], repo_root)
-    if code != 0:
-        return [], [f"git add failed ({code}): {err}"]
-
-    code, staged_out, err = git_runner(["diff", "--cached", "--name-only"], repo_root)
-    if code != 0:
-        return [], [f"git diff --cached failed ({code}): {err}"]
-    if not staged_out.strip():
-        return [], ["Nothing staged to commit after git add."]
-
-    code, commit_out, err = git_runner(commit_args, repo_root)
-    if code != 0:
-        detail = err or commit_out
-        return [], [f"git commit failed ({code}): {detail}"]
-
+def _collect_post_commit_lines(
+    repo_root: Path, commit_out: str, git_runner: GitRunner
+) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
     lines = ["=== GIT COMMIT ==="]
     if commit_out:
         lines.append(commit_out)
@@ -198,8 +103,57 @@ def commit_files(
         errors.append(f"git log -1 --stat failed ({log_code}): {log_err}")
     elif log_out:
         lines.append(log_out)
-
     return lines, errors
+
+
+def commit_files(
+    repo_root: Path,
+    subject: str,
+    paths: list[str],
+    *,
+    body: str | None = None,
+    dry_run: bool = False,
+    blocked_globs: list[str] | None = None,
+    git_runner: GitRunner = run_git,
+    complexity_checker: ComplexityChecker = check_commit_complexity,
+) -> tuple[list[str], list[str]]:
+    """Validate message, paths, and complexity, then stage explicit paths and commit."""
+    errors = _validate_commit_request(
+        repo_root,
+        subject,
+        paths,
+        blocked_globs=blocked_globs,
+        complexity_checker=complexity_checker,
+    )
+    if errors:
+        return [], errors
+
+    commit_args = ["commit", "-m", subject.strip()]
+    if body and body.strip():
+        commit_args.extend(["-m", body.strip()])
+
+    if dry_run:
+        return [
+            "=== DRY RUN ===",
+            f"Would run: git add -- {' '.join(paths)}",
+            f"Would run: git {' '.join(commit_args)}",
+        ], []
+
+    code, _, err = git_runner(["add", "--", *paths], repo_root)
+    if code != 0:
+        return [], [f"git add failed ({code}): {err}"]
+
+    code, staged_out, err = git_runner(["diff", "--cached", "--name-only"], repo_root)
+    if code != 0:
+        return [], [f"git diff --cached failed ({code}): {err}"]
+    if not staged_out.strip():
+        return [], ["Nothing staged to commit after git add."]
+
+    code, commit_out, err = git_runner(commit_args, repo_root)
+    if code != 0:
+        return [], [f"git commit failed ({code}): {err or commit_out}"]
+
+    return _collect_post_commit_lines(repo_root, commit_out, git_runner)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -239,30 +193,39 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _run_commit_cli(
+    args: argparse.Namespace,
+    git_runner: GitRunner,
+    complexity_checker: ComplexityChecker,
+) -> tuple[list[str], list[str]]:
+    try:
+        blocked_globs = normalize_blocked_globs(args.repo, args.block_glob)
+    except ValueError as exc:
+        return [], [str(exc)]
+    return commit_files(
+        args.repo,
+        args.message,
+        args.files,
+        body=args.body,
+        dry_run=args.dry_run,
+        blocked_globs=blocked_globs,
+        git_runner=git_runner,
+        complexity_checker=complexity_checker,
+    )
+
+
 def main(
     argv: list[str] | None = None,
     *,
     git_runner: GitRunner = run_git,
+    complexity_checker: ComplexityChecker = check_commit_complexity,
 ) -> int:
     """CLI entry point."""
     args = parse_args(argv)
     if args.inspect:
         lines, errors = inspect_repo(args.repo, git_runner=git_runner)
     elif args.message is not None:
-        try:
-            blocked_globs = _normalize_blocked_globs(args.repo, args.block_glob)
-        except ValueError as exc:
-            print(f"ERROR: {exc}", file=sys.stderr)
-            return 1
-        lines, errors = commit_files(
-            args.repo,
-            args.message,
-            args.files,
-            body=args.body,
-            dry_run=args.dry_run,
-            blocked_globs=blocked_globs,
-            git_runner=git_runner,
-        )
+        lines, errors = _run_commit_cli(args, git_runner, complexity_checker)
     else:
         print(
             "ERROR: Specify --inspect or -m <subject> -- <files...>.",
@@ -283,6 +246,7 @@ def main(
 
 __all__ = [
     "CONVENTIONAL_COMMIT_RE",
+    "check_commit_complexity",
     "commit_files",
     "inspect_repo",
     "main",

@@ -27,6 +27,25 @@ function_body_length:
   warning: 35
   error: 60
 
+cyclomatic_complexity:
+  warning: 7
+  error: 10
+  ignores_case_statements: false
+
+nesting:
+  type_level:
+    warning: 1
+    error: 2
+  function_level:
+    warning: 2
+    error: 3
+  check_nesting_in_closures_and_statements: true
+
+function_parameter_count:
+  warning: 5
+  error: 7
+  ignores_default_parameters: true
+
 custom_rules:
   no_unchecked_sendable:
     name: "No @unchecked Sendable"

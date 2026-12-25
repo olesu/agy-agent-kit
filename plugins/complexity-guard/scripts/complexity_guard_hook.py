@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import argparse
 from collections.abc import Callable, Mapping, Sequence
 import json
 from pathlib import Path
@@ -21,6 +20,7 @@ for _path in (str(_SCRIPTS_DIR), str(_LIB_DIR)):
         sys.path.insert(0, _path)
 
 from agent_kit_common import load_repo_config, resolve_git_binary  # noqa: E402
+from cli_runner import run_cli  # noqa: E402
 from complexity_evaluator import evaluate_file_complexity, format_evaluation  # noqa: E402
 from complexity_models import (  # noqa: E402
     FileEvaluation,
@@ -280,32 +280,6 @@ def handle_hook_event(
     return {}
 
 
-def _run_cli_check(
-    files: Sequence[str],
-    repo_root: Path,
-    stdout: TextIO,
-    check_file_fn: CheckFileFn,
-) -> int:
-    resolved_repo = repo_root.resolve()
-    reports: list[str] = []
-    for raw in files:
-        candidate = Path(raw)
-        target = (
-            candidate.resolve()
-            if candidate.is_absolute()
-            else (resolved_repo / candidate).resolve()
-        )
-        if not is_inside(target, resolved_repo):
-            continue
-        evaluation = check_file_fn(target, resolved_repo)
-        if evaluation is not None and evaluation.violations:
-            reports.append(format_evaluation(evaluation))
-    if reports:
-        stdout.write("\n\n".join(reports) + "\n")
-        return 1
-    return 0
-
-
 def _run_hook_stdin(stdin: TextIO, stdout: TextIO) -> int:
     raw = stdin.read().strip()
     result: dict[str, Any] = {}
@@ -333,12 +307,7 @@ def main(
     out_stream = sys.stdout if stdout is None else stdout
     if not args_list:
         return _run_hook_stdin(in_stream, out_stream)
-
-    parser = argparse.ArgumentParser(description="Check Python and Swift complexity.")
-    parser.add_argument("--check", nargs="+", required=True, help="Files to check.")
-    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repository root.")
-    parsed = parser.parse_args(args_list)
-    return _run_cli_check(parsed.check, parsed.repo, out_stream, check_file_fn)
+    return run_cli(args_list, out_stream, check_file_fn)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 import sys
 import unittest
@@ -11,6 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "plugins" / "complexity-guard" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+import cli_runner  # noqa: E402
 import complexity_evaluator as evaluator  # noqa: E402
 import complexity_models as models  # noqa: E402
 import python_complexity as py_cc  # noqa: E402
@@ -215,6 +217,50 @@ class StructuralEvaluationTests(unittest.TestCase):
         )
         self.assertEqual(policy.prod_max_code_lines, 500)
         self.assertEqual(policy.prod_code_lines_ratchet_floor, 400)
+
+
+class CliRunnerTests(unittest.TestCase):
+    def test_parse_porcelain_z_paths_handles_renames_and_deletions(self) -> None:
+        raw = " M src/a.py\0?? src/b.swift\0 D src/gone.py\0R  src/new.py\0src/old.py\0"
+        self.assertEqual(
+            cli_runner.parse_porcelain_z_paths(raw),
+            ["src/a.py", "src/b.swift", "src/new.py"],
+        )
+
+    def test_run_cli_check_changed_filters_sources_and_reports_violations(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            py_file = repo / "app.py"
+            py_file.write_text("x = 1\n", encoding="utf-8")
+            (repo / "README.md").write_text("# hi\n", encoding="utf-8")
+
+            def fake_git(_args: list[str], _cwd: Path) -> tuple[int, str]:
+                return 0, "?? app.py\0?? README.md\0"
+
+            seen: list[Path] = []
+
+            def fail_check(path: Path, _root: Path) -> models.FileEvaluation:
+                seen.append(path)
+                v = models.Violation("ceiling", "f", 1, "too complex")
+                return models.FileEvaluation("app.py", False, (v,), "file total CC: 9")
+
+            out = io.StringIO()
+            rc = cli_runner.run_cli_check_changed(
+                repo, out, fail_check, git_raw_runner=fake_git
+            )
+            self.assertEqual((rc, seen), (1, [py_file.resolve()]))
+            self.assertIn("too complex", out.getvalue())
+
+            ok_out = io.StringIO()
+            ok_rc = cli_runner.run_cli_check_changed(
+                repo,
+                ok_out,
+                lambda _p, _r: models.FileEvaluation("app.py", False, (), "ok"),
+                git_raw_runner=fake_git,
+            )
+            self.assertEqual((ok_rc, ok_out.getvalue()), (0, ""))
 
 
 if __name__ == "__main__":

@@ -66,11 +66,15 @@ Test paths default to `tests/**`, `Tests/**`, `UITests/**`, `**/tests/**`,
 
 ## CLI Mode
 
-Check specific files directly from a terminal:
+Check specific files or all changed/untracked `.py` and `.swift` files from a
+terminal:
 
 ```sh
 python3 -B plugins/complexity-guard/scripts/complexity_guard_hook.py \
   --check path/to/file.py path/to/File.swift
+
+python3 -B plugins/complexity-guard/scripts/complexity_guard_hook.py \
+  --check-changed --repo .
 ```
 
 ## Optional Extra Tooling

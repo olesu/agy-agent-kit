@@ -12,6 +12,7 @@ readonly SANDBOX_CACHE_PREFIX="/tmp/swift-verify"
 # Customize to match your repository slug for persistent diagnostic logs.
 readonly LOG_PREFIX="/tmp/your-app"
 readonly LAYER_DIFF_GATE="${LAYER_DIFF_GATE:-$HOME/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py}"
+readonly COMPLEXITY_GUARD="${COMPLEXITY_GUARD:-$HOME/.gemini/config/plugins/complexity-guard/scripts/complexity_guard_hook.py}"
 
 usage() {
   printf 'Usage: %s [--fast] [--target <Target>] [--filter <Pattern>] [--verbose] [--mode <mode>] [--allow-protected <path>]...\n' \
@@ -92,6 +93,16 @@ verify_layer_diff() {
     cmd+=(--allow-protected "$pattern")
   done
   run_quiet_step "layer-diff gate ($mode)" "$verbose" "${cmd[@]}"
+}
+
+verify_complexity_guard() {
+  local verbose="$1"
+  if [[ ! -f "$COMPLEXITY_GUARD" ]]; then
+    printf 'SKIP: complexity guard (not installed: %s)\n' "$COMPLEXITY_GUARD"
+    return 0
+  fi
+  run_quiet_step "complexity guard (changed files)" "$verbose" \
+    python3 -B "$COMPLEXITY_GUARD" --check-changed --repo .
 }
 
 verify_xcode_project() {
@@ -262,6 +273,7 @@ main() {
   run_quiet_step "markdownlint" "$verbose" markdownlint-cli2 .
   verify_project_paths
   verify_layer_diff "$mode" "$verbose" ${allow_args[@]+"${allow_args[@]}"}
+  verify_complexity_guard "$verbose"
   verify_xcode_project "$fast_mode" "$verbose"
   run_swift_tests "$sandboxed" "$target" "$filter" "$verbose"
   run_xcode_build "$fast_mode" "$verbose"

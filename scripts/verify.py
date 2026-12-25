@@ -35,6 +35,17 @@ def main() -> int:
             [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
         ),
         (
+            "Complexity guard (changed files)",
+            [
+                sys.executable,
+                "-B",
+                "plugins/complexity-guard/scripts/complexity_guard_hook.py",
+                "--check-changed",
+                "--repo",
+                ".",
+            ],
+        ),
+        (
             "Markdown lint",
             [markdownlint_bin, "**/*.md"],
         ),
