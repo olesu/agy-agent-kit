@@ -449,10 +449,8 @@ class MarkdownLintHookTests(unittest.TestCase):
         dogfood = json.loads(
             (REPO_ROOT / ".agents" / "plugins.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(
-            dogfood["entries"],
-            [{"path": "plugins", "include_only": ["markdown-lint"]}],
-        )
+        self.assertEqual(dogfood["entries"][0]["path"], "plugins")
+        self.assertIn("markdown-lint", dogfood["entries"][0]["include_only"])
 
 
 if __name__ == "__main__":

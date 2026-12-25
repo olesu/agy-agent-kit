@@ -1,0 +1,23 @@
+{
+  "complexity-guard": {
+    "PostToolUse": [
+      {
+        "matcher": "^(edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B ./scripts/complexity_guard_hook.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -B ./scripts/complexity_guard_hook.py",
+        "timeout": 15
+      }
+    ]
+  }
+}

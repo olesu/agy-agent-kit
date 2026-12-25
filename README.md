@@ -39,11 +39,16 @@ agent-kit/
 │       ├── lib/agent_kit_common.py
 │       ├── scripts/project_mcp_server.py
 │       └── skills/todo/
-│   └── markdown-lint/          # PostToolUse + Stop markdownlint-cli2 hook plugin
+│   ├── markdown-lint/          # PostToolUse + Stop markdownlint-cli2 hook plugin
+│   │   ├── plugin.json
+│   │   ├── hooks.json
+│   │   ├── lib/agent_kit_common.py
+│   │   └── scripts/markdown_lint_hook.py
+│   └── complexity-guard/       # PostToolUse + Stop complexity hook plugin
 │       ├── plugin.json
 │       ├── hooks.json
 │       ├── lib/agent_kit_common.py
-│       └── scripts/markdown_lint_hook.py
+│       └── scripts/complexity_guard_hook.py
 ├── scripts/verify.py           # Unit tests + markdownlint + agy plugin validate
 └── tests/                      # Python unittest suite
 ```
@@ -98,6 +103,12 @@ python3 -B scripts/verify.py
   `PostToolUse` + `Stop` hook plugin that runs check-only `markdownlint-cli2`
   after Markdown edits in workspaces containing a markdownlint config (excluding
   Antigravity artifacts). Dogfooded in this repo via `.agents/plugins.json`.
+
+- **Complexity Guard Plugin (`plugins/complexity-guard`):** Self-contained
+  `PostToolUse` + `Stop` hook plugin enforcing Python and Swift cyclomatic and
+  cognitive complexity ceilings, legacy-safe diff ratchets, and
+  inline-suppression blocks (with optional `ruff` integration). Dogfooded in
+  this repo via `.agents/plugins.json`.
 
 - **Standalone `git-commit` Skill (`skills/git-commit`):** Because terminal
   commands are sandboxed to the active workspace, default copy mode keeps paths

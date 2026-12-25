@@ -1,0 +1,6 @@
+{
+  "name": "complexity-guard",
+  "displayName": "Complexity Guard",
+  "version": "0.1.0",
+  "description": "Enforces cyclomatic and cognitive complexity ceilings, diff ratchets, and inline-suppression blocks on Python and Swift edits."
+}
