@@ -22,6 +22,15 @@ BLOCKED_PATH_TOKENS = {".", "./", "-A", "--all"}
 BLOCKED_PATH_PARTS = {"__pycache__", ".DS_Store"}
 BLOCKED_SUFFIXES = (".pyc", ".pyo")
 COMPLEXITY_SOURCE_SUFFIXES = frozenset({".py", ".swift"})
+BINARY_SUFFIXES = frozenset(
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz",
+        ".tar", ".pyc", ".pyo", ".so", ".dylib", ".o", ".a", ".sqlite", ".db",
+        ".woff", ".woff2", ".ttf",
+    }
+)
+_COMPLEXITY_REL = Path("plugins") / "complexity-guard" / "scripts" / "complexity_guard_hook.py"
+_STATIC_REL = Path("plugins") / "static-guard" / "scripts" / "static_guard_hook.py"
 
 ComplexityChecker = Callable[[Path, list[str]], list[str]]
 ScriptResolver = Callable[[Path], Path | None]
@@ -101,28 +110,43 @@ def validate_paths(
     return errors
 
 
-def resolve_complexity_guard_script(
-    repo_root: Path, *, home_dir: Path | None = None
+def _resolve_plugin_script(
+    repo_root: Path, rel_path: Path, *, home_dir: Path | None = None
 ) -> Path | None:
-    """Locate complexity_guard_hook.py in repo_root or global ~/.gemini/config."""
-    rel = Path("plugins") / "complexity-guard" / "scripts" / "complexity_guard_hook.py"
     base_home = home_dir if home_dir is not None else Path.home()
-    candidates = (
-        repo_root / rel,
-        base_home / ".gemini" / "config" / rel,
-    )
-    for candidate in candidates:
+    for candidate in (repo_root / rel_path, base_home / ".gemini" / "config" / rel_path):
         if candidate.is_file():
             return candidate
     return None
 
 
-def _filter_source_targets(repo_root: Path, paths: list[str]) -> list[str]:
+def resolve_complexity_guard_script(
+    repo_root: Path, *, home_dir: Path | None = None
+) -> Path | None:
+    """Locate complexity_guard_hook.py in repo_root or global ~/.gemini/config."""
+    return _resolve_plugin_script(repo_root, _COMPLEXITY_REL, home_dir=home_dir)
+
+
+def resolve_static_guard_script(
+    repo_root: Path, *, home_dir: Path | None = None
+) -> Path | None:
+    """Locate static_guard_hook.py in repo_root or global ~/.gemini/config."""
+    return _resolve_plugin_script(repo_root, _STATIC_REL, home_dir=home_dir)
+
+
+def _filter_targets(
+    repo_root: Path,
+    paths: list[str],
+    *,
+    include: frozenset[str] | None = None,
+    exclude: frozenset[str] = frozenset(),
+) -> list[str]:
     resolved_repo = repo_root.resolve()
     targets: list[str] = []
     for raw in paths:
         candidate = Path(raw)
-        if candidate.suffix.lower() not in COMPLEXITY_SOURCE_SUFFIXES:
+        suffix = candidate.suffix.lower()
+        if (include is not None and suffix not in include) or suffix in exclude:
             continue
         full = candidate.resolve() if candidate.is_absolute() else (resolved_repo / candidate).resolve()
         if full.is_file() and full.is_relative_to(resolved_repo):
@@ -130,15 +154,13 @@ def _filter_source_targets(repo_root: Path, paths: list[str]) -> list[str]:
     return targets
 
 
-def check_commit_complexity(
+def _run_guard_script(
+    label: str,
     repo_root: Path,
-    paths: list[str],
-    *,
-    script_resolver: ScriptResolver = resolve_complexity_guard_script,
-    runner: Callable[..., Any] = subprocess.run,
+    targets: list[str],
+    script_resolver: ScriptResolver,
+    runner: Callable[..., Any],
 ) -> list[str]:
-    """Run complexity-guard on existing Python/Swift commit targets when installed."""
-    targets = _filter_source_targets(repo_root, paths)
     if not targets:
         return []
     script = script_resolver(repo_root)
@@ -155,4 +177,28 @@ def check_commit_complexity(
     detail = "\n".join(
         part for part in (proc.stdout.strip(), proc.stderr.strip()) if part
     )
-    return [f"Complexity guard blocked commit:\n{detail}"]
+    return [f"{label} blocked commit:\n{detail}"]
+
+
+def check_commit_complexity(
+    repo_root: Path,
+    paths: list[str],
+    *,
+    script_resolver: ScriptResolver = resolve_complexity_guard_script,
+    runner: Callable[..., Any] = subprocess.run,
+) -> list[str]:
+    """Run complexity-guard on existing Python/Swift commit targets when installed."""
+    targets = _filter_targets(repo_root, paths, include=COMPLEXITY_SOURCE_SUFFIXES)
+    return _run_guard_script("Complexity guard", repo_root, targets, script_resolver, runner)
+
+
+def check_commit_static_guards(
+    repo_root: Path,
+    paths: list[str],
+    *,
+    script_resolver: ScriptResolver = resolve_static_guard_script,
+    runner: Callable[..., Any] = subprocess.run,
+) -> list[str]:
+    """Run static-guard on existing non-binary commit targets when installed."""
+    targets = _filter_targets(repo_root, paths, exclude=BINARY_SUFFIXES)
+    return _run_guard_script("Static guard", repo_root, targets, script_resolver, runner)

@@ -28,9 +28,9 @@ chains.
 - **Blocked Files:** Never stage `__pycache__/`, `.DS_Store`, `*.pyc`, `*.pyo`,
   or any repo-configured patterns in `.agents/project.json` (`blocked_commit_globs`)
   or `--block-glob`.
-- **Complexity Gate:** When `complexity-guard` is present in the repo or
-  `~/.gemini/config/plugins/`, `git_commit.py` automatically runs it on
-  committed `.py` and `.swift` files and blocks violations.
+- **Guardrail Gates:** When `complexity-guard` or `static-guard` is present in
+  the repo or `~/.gemini/config/plugins/`, `git_commit.py` automatically runs
+  them on committed files and blocks violations.
 - **Safe History:** Never run `--amend`, `--no-verify`, or `git push` unless
   explicitly requested by the user.
 

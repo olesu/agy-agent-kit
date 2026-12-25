@@ -28,6 +28,7 @@ from commit_guardrails import (  # noqa: E402
     CONVENTIONAL_COMMIT_RE,
     ComplexityChecker,
     check_commit_complexity,
+    check_commit_static_guards,
     normalize_blocked_globs,
     validate_commit_message,
     validate_paths,
@@ -66,6 +67,7 @@ def _validate_commit_request(
     *,
     blocked_globs: list[str] | None,
     complexity_checker: ComplexityChecker,
+    static_checker: ComplexityChecker,
 ) -> list[str]:
     errors: list[str] = []
     msg_error = validate_commit_message(subject)
@@ -79,6 +81,7 @@ def _validate_commit_request(
     errors.extend(validate_paths(paths, blocked_globs=effective_globs))
     if not errors:
         errors.extend(complexity_checker(repo_root, paths))
+        errors.extend(static_checker(repo_root, paths))
     return errors
 
 
@@ -116,14 +119,16 @@ def commit_files(
     blocked_globs: list[str] | None = None,
     git_runner: GitRunner = run_git,
     complexity_checker: ComplexityChecker = check_commit_complexity,
+    static_checker: ComplexityChecker = check_commit_static_guards,
 ) -> tuple[list[str], list[str]]:
-    """Validate message, paths, and complexity, then stage explicit paths and commit."""
+    """Validate message, paths, complexity, and static guards, then commit."""
     errors = _validate_commit_request(
         repo_root,
         subject,
         paths,
         blocked_globs=blocked_globs,
         complexity_checker=complexity_checker,
+        static_checker=static_checker,
     )
     if errors:
         return [], errors
@@ -197,6 +202,7 @@ def _run_commit_cli(
     args: argparse.Namespace,
     git_runner: GitRunner,
     complexity_checker: ComplexityChecker,
+    static_checker: ComplexityChecker,
 ) -> tuple[list[str], list[str]]:
     try:
         blocked_globs = normalize_blocked_globs(args.repo, args.block_glob)
@@ -211,6 +217,7 @@ def _run_commit_cli(
         blocked_globs=blocked_globs,
         git_runner=git_runner,
         complexity_checker=complexity_checker,
+        static_checker=static_checker,
     )
 
 
@@ -219,13 +226,14 @@ def main(
     *,
     git_runner: GitRunner = run_git,
     complexity_checker: ComplexityChecker = check_commit_complexity,
+    static_checker: ComplexityChecker = check_commit_static_guards,
 ) -> int:
     """CLI entry point."""
     args = parse_args(argv)
     if args.inspect:
         lines, errors = inspect_repo(args.repo, git_runner=git_runner)
     elif args.message is not None:
-        lines, errors = _run_commit_cli(args, git_runner, complexity_checker)
+        lines, errors = _run_commit_cli(args, git_runner, complexity_checker, static_checker)
     else:
         print(
             "ERROR: Specify --inspect or -m <subject> -- <files...>.",
@@ -247,6 +255,7 @@ def main(
 __all__ = [
     "CONVENTIONAL_COMMIT_RE",
     "check_commit_complexity",
+    "check_commit_static_guards",
     "commit_files",
     "inspect_repo",
     "main",

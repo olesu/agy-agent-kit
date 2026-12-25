@@ -5,9 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent_kit_common import load_repo_config
+from clone_guard import CLONE_SOURCE_SUFFIXES, check_clones, is_clone_excluded
 from config_tamper_guard import check_config_tamper
 from guard_models import FileReport, Finding, StaticGuardPolicy, load_policy
-from guard_state import read_git_baseline, read_git_diff
+from guard_state import collect_changed_files, read_git_baseline, read_git_diff
 from integrity_guard import check_test_integrity
 from python_lint_guard import check_python_file
 from secret_guard import check_secrets
@@ -84,8 +85,30 @@ def _run_language_guards(
     return []
 
 
+def _load_peer_sources(
+    file_path: Path, workspace_root: Path, policy: StaticGuardPolicy
+) -> dict[str, str]:
+    suffix = file_path.suffix.lower()
+    if not policy.clone_guard or suffix not in CLONE_SOURCE_SUFFIXES:
+        return {}
+    resolved_self = file_path.resolve()
+    resolved_root = workspace_root.resolve()
+    peers: dict[str, str] = {}
+    for candidate in collect_changed_files(resolved_root, BINARY_SUFFIXES):
+        if candidate == resolved_self or candidate.suffix.lower() != suffix:
+            continue
+        rel = candidate.relative_to(resolved_root).as_posix()
+        if is_clone_excluded(rel, policy.clone_exclude_globs):
+            continue
+        try:
+            peers[rel] = candidate.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return peers
+
+
 def check_file(file_path: Path, workspace_root: Path) -> FileReport | None:
-    """Run all applicable Stage 1 and Stage 2 static guards on one file."""
+    """Run all applicable Stage 1, Stage 2, and Stage 3 static guards on one file."""
     if not is_guardable_file(file_path):
         return None
     try:
@@ -111,5 +134,9 @@ def check_file(file_path: Path, workspace_root: Path) -> FileReport | None:
     findings.extend(check_secrets(current_source, diff_text, policy))
     findings.extend(
         check_config_tamper(rel_path, current_source, baseline_source, diff_text, policy)
+    )
+    peers = _load_peer_sources(file_path, workspace_root, policy)
+    findings.extend(
+        check_clones(rel_path, current_source, diff_text, policy, peer_sources=peers)
     )
     return FileReport(rel_path=rel_path, findings=tuple(findings))

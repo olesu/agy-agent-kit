@@ -13,6 +13,7 @@ readonly SANDBOX_CACHE_PREFIX="/tmp/swift-verify"
 readonly LOG_PREFIX="/tmp/your-app"
 readonly LAYER_DIFF_GATE="${LAYER_DIFF_GATE:-$HOME/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py}"
 readonly COMPLEXITY_GUARD="${COMPLEXITY_GUARD:-$HOME/.gemini/config/plugins/complexity-guard/scripts/complexity_guard_hook.py}"
+readonly STATIC_GUARD="${STATIC_GUARD:-$HOME/.gemini/config/plugins/static-guard/scripts/static_guard_hook.py}"
 
 usage() {
   printf 'Usage: %s [--fast] [--target <Target>] [--filter <Pattern>] [--verbose] [--mode <mode>] [--allow-protected <path>]...\n' \
@@ -103,6 +104,16 @@ verify_complexity_guard() {
   fi
   run_quiet_step "complexity guard (changed files)" "$verbose" \
     python3 -B "$COMPLEXITY_GUARD" --check-changed --repo .
+}
+
+verify_static_guard() {
+  local verbose="$1"
+  if [[ ! -f "$STATIC_GUARD" ]]; then
+    printf 'SKIP: static guard (not installed: %s)\n' "$STATIC_GUARD"
+    return 0
+  fi
+  run_quiet_step "static guard (changed files)" "$verbose" \
+    python3 -B "$STATIC_GUARD" --check-changed --repo .
 }
 
 verify_xcode_project() {
@@ -274,6 +285,7 @@ main() {
   verify_project_paths
   verify_layer_diff "$mode" "$verbose" ${allow_args[@]+"${allow_args[@]}"}
   verify_complexity_guard "$verbose"
+  verify_static_guard "$verbose"
   verify_xcode_project "$fast_mode" "$verbose"
   run_swift_tests "$sandboxed" "$target" "$filter" "$verbose"
   run_xcode_build "$fast_mode" "$verbose"

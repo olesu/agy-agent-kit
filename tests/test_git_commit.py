@@ -253,5 +253,59 @@ class GitCommitTests(unittest.TestCase):
             )
 
 
+class StaticGuardCommitTests(unittest.TestCase):
+    def test_resolve_static_guard_prefers_repo_local_over_home(self) -> None:
+        rel = Path("plugins/static-guard/scripts/static_guard_hook.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            home = root / "home"
+            home_script = home / ".gemini" / "config" / rel
+            home_script.parent.mkdir(parents=True)
+            home_script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            repo_script = repo / rel
+            repo_script.parent.mkdir(parents=True)
+            repo_script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            self.assertEqual(
+                commit_guardrails.resolve_static_guard_script(repo, home_dir=home),
+                repo_script,
+            )
+
+    def test_check_commit_static_guards_blocks_and_fails_open(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+            self.assertEqual(
+                commit_guardrails.check_commit_static_guards(
+                    repo, ["app.py"], script_resolver=lambda _r: None
+                ),
+                [],
+            )
+
+            def fake_fail(*_args: object, **_kwargs: object) -> SimpleNamespace:
+                return SimpleNamespace(returncode=1, stdout="app.py: secret", stderr="")
+
+            errors = commit_guardrails.check_commit_static_guards(
+                repo, ["app.py"], script_resolver=lambda _r: repo / "g.py", runner=fake_fail
+            )
+            self.assertEqual(len(errors), 1)
+            self.assertIn("secret", errors[0])
+
+    def test_commit_files_aborts_before_git_add_when_static_guard_fails(self) -> None:
+        def no_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
+            raise AssertionError("must not invoke git_runner when static guard fails")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lines, errors = git_commit.commit_files(
+                Path(tmp),
+                "feat: add app",
+                ["app.py"],
+                git_runner=no_git,
+                complexity_checker=lambda _r, _p: [],
+                static_checker=lambda _r, _p: ["static violation"],
+            )
+        self.assertEqual((lines, errors), ([], ["static violation"]))
+
+
 if __name__ == "__main__":
     unittest.main()

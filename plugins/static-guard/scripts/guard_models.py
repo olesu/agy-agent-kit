@@ -11,6 +11,11 @@ from typing import Any
 
 _HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 DEFAULT_RUFF_SELECT = "F,B,BLE,S110,S112,E722"
+DEFAULT_CLONE_EXCLUDE_GLOBS: tuple[str, ...] = (
+    "**/vendor/**",
+    "**/vendored/**",
+    "plugins/*/lib/**",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +54,9 @@ class StaticGuardPolicy:
     test_integrity_guard: bool = True
     secret_guard: bool = True
     config_tamper_guard: bool = True
+    clone_guard: bool = True
+    clone_min_lines: int = 12
+    clone_exclude_globs: tuple[str, ...] = DEFAULT_CLONE_EXCLUDE_GLOBS
     python_ruff_select: str = DEFAULT_RUFF_SELECT
     block_inline_disables: bool = True
 
@@ -62,6 +70,7 @@ _BOOL_FIELDS: tuple[str, ...] = (
     "test_integrity_guard",
     "secret_guard",
     "config_tamper_guard",
+    "clone_guard",
     "block_inline_disables",
 )
 
@@ -84,6 +93,28 @@ def _parse_str(raw: Mapping[str, Any], key: str, default: str) -> str:
     return val.strip()
 
 
+def _parse_int(raw: Mapping[str, Any], key: str, default: int, *, minimum: int = 1) -> int:
+    if key not in raw:
+        return default
+    val = raw[key]
+    if isinstance(val, bool) or not isinstance(val, int) or val < minimum:
+        raise ValueError(f"static_guard.{key} must be an integer >= {minimum}")
+    return val
+
+
+def _parse_globs(
+    raw: Mapping[str, Any], key: str, default: tuple[str, ...]
+) -> tuple[str, ...]:
+    if key not in raw:
+        return default
+    val = raw[key]
+    if not isinstance(val, list) or not all(
+        isinstance(p, str) and p.strip() for p in val
+    ):
+        raise ValueError(f"static_guard.{key} must be a list of non-empty strings")
+    return tuple(p.strip() for p in val)
+
+
 def load_policy(repo_config: Mapping[str, Any]) -> StaticGuardPolicy:
     """Load StaticGuardPolicy from `.agents/project.json` `static_guard` section."""
     defaults = StaticGuardPolicy()
@@ -97,7 +128,16 @@ def load_policy(repo_config: Mapping[str, Any]) -> StaticGuardPolicy:
         key: _parse_bool(raw, key, getattr(defaults, key)) for key in _BOOL_FIELDS
     }
     ruff_select = _parse_str(raw, "python_ruff_select", defaults.python_ruff_select)
-    return StaticGuardPolicy(python_ruff_select=ruff_select, **bool_kwargs)
+    clone_min = _parse_int(raw, "clone_min_lines", defaults.clone_min_lines, minimum=4)
+    clone_excludes = _parse_globs(
+        raw, "clone_exclude_globs", defaults.clone_exclude_globs
+    )
+    return StaticGuardPolicy(
+        python_ruff_select=ruff_select,
+        clone_min_lines=clone_min,
+        clone_exclude_globs=clone_excludes,
+        **bool_kwargs,
+    )
 
 
 def parse_added_line_numbers(diff_text: str) -> set[int]:

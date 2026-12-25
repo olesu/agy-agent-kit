@@ -1,9 +1,10 @@
 # Static Guard (`static-guard`)
 
 Antigravity lifecycle hook plugin enforcing fast, check-only static analysis
-guards across Shell, Swift, Python, test files, secrets, and guardrail configs.
+guards across Shell, Swift, Python, test files, secrets, guardrail configs, and
+code clones.
 
-## Guards (Stages 1 & 2)
+## Guards (Stages 1-3)
 
 - **Shell Script Guard**: Runs `bash -n`, diff-filtered `shellcheck`
   (`--format=json`), and blocks newly added `# shellcheck disable=` comments.
@@ -26,7 +27,11 @@ guards across Shell, Swift, Python, test files, secrets, and guardrail configs.
 - **Config Tamper Guard**: Blocks weakening edits to `.agents/project.json`,
   `.agents/plugins.json`, `.swiftlint.yml`, `ruff.toml`, and `pyproject.toml`;
   emits a non-blocking `[warning]` advisory on other edits to protected config
-  files.
+  files (including `pyrightconfig.json` and `scripts/verify.py`).
+- **Copy-Paste / Clone Guard**: Detects newly introduced internal and
+  cross-file duplicated multi-line code blocks (normalizing whitespace and
+  skipping blanks, comments, imports, delimiters, and excluded globs like
+  `plugins/*/lib/**`).
 - **`PostToolUse` + `Stop` backstop**: Violations report via `overwriteResult`.
   Only blocking findings track failing files in
   `artifactDirectoryPath/scratch/` and trigger `Stop` continuation
@@ -46,6 +51,9 @@ Override any field under `"static_guard"` in `.agents/project.json`:
 | `test_integrity_guard` | `true` | Block skips, tautologies, empty tests |
 | `secret_guard` | `true` | Scan added lines for secrets and tokens |
 | `config_tamper_guard` | `true` | Guard protected lint/verify configs |
+| `clone_guard` | `true` | Detect duplicated internal/cross-file blocks |
+| `clone_min_lines` | `12` | Minimum normalized lines per clone window |
+| `clone_exclude_globs` | vendored libs | Globs skipped by clone detection |
 | `python_ruff_select` | `F,B,BLE,S110,S112,E722` | Ruff rule selector |
 | `block_inline_disables` | `true` | Block added shellcheck/type disables |
 

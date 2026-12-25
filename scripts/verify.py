@@ -46,6 +46,17 @@ def main() -> int:
             ],
         ),
         (
+            "Static guard (changed files)",
+            [
+                sys.executable,
+                "-B",
+                "plugins/static-guard/scripts/static_guard_hook.py",
+                "--check-changed",
+                "--repo",
+                ".",
+            ],
+        ),
+        (
             "Markdown lint",
             [markdownlint_bin, "**/*.md"],
         ),
