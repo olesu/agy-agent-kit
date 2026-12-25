@@ -217,12 +217,15 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
    - Pass `allow_protected` **only** for protected paths the user explicitly
      approved editing. Halt if verification or `check_layer_diff` fails.
 4. **Parallel Review Gate (Supply Diff + Report):**
-   - Capture `git diff` (plus any untracked changed file contents) once and pass
-     both the diff and the `check_layer_diff` report directly in the reviewer
-     prompt(s):
+   - Capture `git diff` (plus any untracked changed file contents) once—for
+     large mechanical test sweeps, inline production and driver diffs plus
+     `git diff --stat` for mechanical test updates—and pass both the diff and
+     the `check_layer_diff` report directly in the reviewer prompt(s):
      - Invoke `code-reviewer` (`Model: "flash"`, or `"inherit"` for complex or
        security-sensitive diffs) against `GEMINI.md`.
-     - Whenever specs, DSL, or driver files changed, invoke `atdd-reviewer`
+     - Whenever specs, DSL, or driver behavior changed (skip if the only
+       driver-layer edit is a mechanical signature update in the test
+       composition root such as `TestEnvironment`), invoke `atdd-reviewer`
        (`Model: "flash"`, following `atdd-review`) **in parallel** in the same
        turn.
    - Stop and present results for human review.

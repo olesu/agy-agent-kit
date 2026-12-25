@@ -2,9 +2,9 @@
 name: refactor
 description: >-
   Runs standalone ATDD and Hexagonal Tidy refactors by scoping the structural
-  change, delegating green-to-green edits to refactorer, and running full
-  verification, check_layer_diff in tidy mode, and the ATDD review gate. Use
-  only in ATDD or Hexagonal repositories.
+  change, applying mechanical sweeps directly or delegating judgment-heavy
+  edits to refactorer, and running full verification, check_layer_diff in tidy
+  mode, and the ATDD review gate. Use only in ATDD or Hexagonal repositories.
 ---
 
 # ATDD Standalone Tidy Workflow
@@ -23,8 +23,14 @@ rules live in `refactorer`.
      for the upcoming slice (no speculative whole-file cleanup).
    - Wide mechanical `[Tidy]` sweeps are valid for one uniform
      zero-behavior-change transformation while all existing tests stay green.
-2. **Execute via `refactorer`:**
-   - Invoke `refactorer` (`Model: "inherit"`) with the target scope, fast test
+2. **Execute Green-to-Green Edits:**
+   - For **mechanical, pre-specified `[Tidy]` sweeps** (uniform renames,
+     signature/type migrations, or file moves whose exact edits are already
+     determined), apply the edits directly in parallel batches and run the fast
+     test command instead of spawning `refactorer`.
+   - For **structural or judgment-heavy refactors** (decomposition, extracting
+     seams/helpers, simplifying control flow, or untangling coupling), invoke
+     `refactorer` (`Model: "inherit"`) with the target scope, fast test
      command, and Hexagonal boundary, concurrency, and hygiene constraints from
      `GEMINI.md`.
    - Never mix behavioral edits into `[Tidy]`, and never edit or weaken
@@ -33,8 +39,13 @@ rules live in `refactorer`.
    - Run the repository's full verification script once, then call
      `check_layer_diff` (`mode: "tidy"`).
 4. **Review Gate & Handoff:**
-   - Capture the diff and Layer-Diff Gate report and pass both directly to
-     `code-reviewer` (`Model: "flash"`). Run `atdd-reviewer` (`Model: "flash"`)
-     in parallel if specs, DSL, or drivers changed.
+   - Capture the diff (for large mechanical test sweeps, inline production and
+     driver diffs plus `git diff --stat` for mechanical test updates so
+     reviewers can inspect test files on demand) and the Layer-Diff Gate
+     report, and pass both directly to `code-reviewer` (`Model: "flash"`).
+   - Run `atdd-reviewer` (`Model: "flash"`) in parallel whenever specs, DSL, or
+     driver behavior changed; skip it when the only driver-layer edit is a
+     mechanical signature update in the test composition root (e.g.,
+     `TestEnvironment`).
    - Stop for human review and commit before layering any behavioral slice on
      top.
