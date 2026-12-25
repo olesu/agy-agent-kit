@@ -83,6 +83,34 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
     return data
 
 
+def _extract_todo_candidate(
+    repo_config: Mapping[str, Any] | None,
+    override: str | None,
+    default: str,
+) -> str:
+    if override is not None:
+        candidate = override.strip()
+        if not candidate:
+            raise ValueError(
+                "Invalid todo_file '': must be a single .md filename without paths."
+            )
+        return candidate
+    raw = repo_config.get("todo_file") if repo_config is not None else None
+    if raw is None:
+        return default
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(
+            f"Invalid todo_file {raw!r}: must be a non-empty .md filename."
+        )
+    return raw.strip()
+
+
+def _is_valid_todo_filename(candidate: str) -> bool:
+    if any(token in candidate for token in ("/", "\\", "..")):
+        return False
+    return not candidate.startswith(".") and candidate.endswith(".md")
+
+
 def resolve_todo_filename(
     repo_config: Mapping[str, Any] | None = None,
     *,
@@ -90,33 +118,28 @@ def resolve_todo_filename(
     default: str = DEFAULT_TODO_FILE,
 ) -> str:
     """Resolve and validate the checklist filename (e.g. 'todo.md' or 'agent-kit-todo.md')."""
-    if override is not None:
-        candidate = override.strip()
-        if not candidate:
-            raise ValueError(
-                "Invalid todo_file '': must be a single .md filename without paths."
-            )
-    elif repo_config is not None and repo_config.get("todo_file") is not None:
-        raw = repo_config.get("todo_file")
-        if not isinstance(raw, str) or not raw.strip():
-            raise ValueError(
-                f"Invalid todo_file {raw!r}: must be a non-empty .md filename."
-            )
-        candidate = raw.strip()
-    else:
-        candidate = default
-
-    if (
-        "/" in candidate
-        or "\\" in candidate
-        or ".." in candidate
-        or candidate.startswith(".")
-        or not candidate.endswith(".md")
-    ):
+    candidate = _extract_todo_candidate(repo_config, override, default)
+    if not _is_valid_todo_filename(candidate):
         raise ValueError(
             f"Invalid todo_file '{candidate}': must be a single .md filename without paths."
         )
     return candidate
+
+
+def _existing_dir(path: Path) -> list[Path]:
+    return [path] if path.is_dir() else []
+
+
+def _resolve_git_email_folder(
+    expanded: str, repo_root: Path, git_runner: GitRunner
+) -> list[Path]:
+    if "*" not in expanded:
+        return []
+    code, email, _ = git_runner(["config", "user.email"], repo_root)
+    clean_email = email.strip()
+    if code != 0 or not clean_email:
+        return []
+    return _existing_dir(Path(expanded.replace("*", clean_email, 1)))
 
 
 def _resolve_glob_or_email(
@@ -128,22 +151,23 @@ def _resolve_glob_or_email(
 ) -> list[Path]:
     expanded = os.path.expanduser(pattern)
     if "*" not in expanded and "?" not in expanded:
-        candidate = Path(expanded)
-        return [candidate] if candidate.is_dir() else []
-
+        return _existing_dir(Path(expanded))
     folders = sorted(Path(p) for p in glob_fn(expanded) if Path(p).is_dir())
     if folders:
         return folders
+    return _resolve_git_email_folder(expanded, repo_root, git_runner)
 
-    if "*" in expanded:
-        code, email, _ = git_runner(["config", "user.email"], repo_root)
-        clean_email = email.strip()
-        if code == 0 and clean_email:
-            candidate = Path(expanded.replace("*", clean_email, 1))
-            if candidate.is_dir():
-                return [candidate]
 
-    return []
+def _docs_dir_pattern(
+    repo_root: Path,
+    repo_config: Mapping[str, Any] | None,
+    drive_glob: str | None,
+) -> str | None:
+    config = repo_config if repo_config is not None else load_repo_config(repo_root)
+    docs_dir = config.get("docs_dir")
+    if isinstance(docs_dir, str) and docs_dir.strip():
+        return docs_dir.strip()
+    return drive_glob
 
 
 def resolve_drive_folders(
@@ -158,33 +182,16 @@ def resolve_drive_folders(
 ) -> list[Path]:
     """Resolve external project docs folders: `--drive-dir` > `PROJECT_DOCS_DIR` > `docs_dir` > `drive_glob`."""
     if drive_dir is not None:
-        expanded = drive_dir.expanduser()
-        return [expanded] if expanded.is_dir() else []
-
+        return _existing_dir(drive_dir.expanduser())
     env_map = env if env is not None else os.environ
     env_dir = env_map.get("PROJECT_DOCS_DIR", "").strip()
     if env_dir:
-        expanded = Path(env_dir).expanduser()
-        return [expanded] if expanded.is_dir() else []
-
-    config = repo_config if repo_config is not None else load_repo_config(repo_root)
-    docs_dir = config.get("docs_dir")
-    if isinstance(docs_dir, str) and docs_dir.strip():
-        return _resolve_glob_or_email(
-            docs_dir.strip(),
-            repo_root=repo_root,
-            git_runner=git_runner,
-            glob_fn=glob_fn,
-        )
-
-    if drive_glob is None:
+        return _existing_dir(Path(env_dir).expanduser())
+    pattern = _docs_dir_pattern(repo_root, repo_config, drive_glob)
+    if pattern is None:
         return []
-
     return _resolve_glob_or_email(
-        drive_glob,
-        repo_root=repo_root,
-        git_runner=git_runner,
-        glob_fn=glob_fn,
+        pattern, repo_root=repo_root, git_runner=git_runner, glob_fn=glob_fn
     )
 
 

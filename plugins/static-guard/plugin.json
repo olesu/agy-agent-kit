@@ -1,0 +1,6 @@
+{
+  "name": "static-guard",
+  "displayName": "Static Guard",
+  "version": "0.1.0",
+  "description": "Enforces fast edit-time static analysis guards for Shell, Swift, and Python edits."
+}

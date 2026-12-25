@@ -44,11 +44,16 @@ agent-kit/
 │   │   ├── hooks.json
 │   │   ├── lib/agent_kit_common.py
 │   │   └── scripts/markdown_lint_hook.py
-│   └── complexity-guard/       # PostToolUse + Stop complexity hook plugin
+│   ├── complexity-guard/       # PostToolUse + Stop complexity hook plugin
+│   │   ├── plugin.json
+│   │   ├── hooks.json
+│   │   ├── lib/agent_kit_common.py
+│   │   └── scripts/complexity_guard_hook.py
+│   └── static-guard/           # PostToolUse + Stop static analysis hook plugin
 │       ├── plugin.json
 │       ├── hooks.json
 │       ├── lib/agent_kit_common.py
-│       └── scripts/complexity_guard_hook.py
+│       └── scripts/static_guard_hook.py
 ├── scripts/verify.py           # Unit tests + markdownlint + agy plugin validate
 └── tests/                      # Python unittest suite
 ```
@@ -109,6 +114,12 @@ python3 -B scripts/verify.py
   cognitive complexity ceilings, legacy-safe diff ratchets, and
   inline-suppression blocks (with optional `ruff` integration). Dogfooded in
   this repo via `.agents/plugins.json`.
+
+- **Static Guard Plugin (`plugins/static-guard`):** Self-contained
+  `PostToolUse` + `Stop` hook plugin enforcing fast check-only `bash -n`,
+  `shellcheck`, config-driven `swiftlint`, diff-filtered `ruff`, optional
+  `pyright`, and inline-suppression blocks. Dogfooded in this repo via
+  `.agents/plugins.json`.
 
 - **Standalone `git-commit` Skill (`skills/git-commit`):** Because terminal
   commands are sandboxed to the active workspace, default copy mode keeps paths

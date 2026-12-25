@@ -2,7 +2,7 @@
   "entries": [
     {
       "path": "plugins",
-      "include_only": ["markdown-lint", "complexity-guard"]
+      "include_only": ["markdown-lint", "complexity-guard", "static-guard"]
     }
   ]
 }
