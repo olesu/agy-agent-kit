@@ -27,7 +27,7 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
 2. Concrete happy-path examples (input -> expected outcome table or
    Given/When/Then).
 3. A clear picture of where each piece belongs in the repository's Hexagonal
-   (Ports & Adapters) architecture (`Domain/`, `Adapters/`, `UI/`, composition
+   (Ports & Adapters) architecture (domain, adapters, UI, and composition
    root) as defined in the repository's `GEMINI.md`.
 4. Technical/architectural constraints (e.g. concurrency, boundary errors,
    composition root wiring) translated into business scope, cost, or UX
@@ -39,16 +39,16 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
   spec (`DSL/Driver + Domain + minimal UI` is valid when it is one concept and
   reuses existing ports, stubs, or adapters).
 - `[Adapter Integration]`: Implementing or hardening a real technology adapter
-  (HTTP, OAuth, Keychain, storage) behind an established domain port, driven by
-  a mocked/stubbed external boundary integration test. Never bundle a new real
-  technology adapter into a feature `[Vertical]`; split it into its own
-  `[Adapter Integration]` slice.
-- `[E2E]`: Building or extending an out-of-process end-to-end harness (runner
-  target, fake external servers, launch configuration) and journey tests that
-  drive the real app through its UI or public entry point. UI changes are
-  limited to test hooks (e.g., accessibility identifiers) and composition-root
-  changes to test launch wiring; any domain or adapter change is its own
-  `[Vertical]` or `[Adapter Integration]` slice.
+  (HTTP, OAuth, credentials/Keychain, filesystem/database storage) behind an
+  established domain port, driven by a mocked/stubbed external boundary
+  integration test. Never bundle a new real technology adapter into a feature
+  `[Vertical]`; split it into its own `[Adapter Integration]` slice.
+- `[E2E]`: Building or extending an out-of-process end-to-end harness (test
+  runner, fake external servers/processes, launch configuration) and journey
+  tests that drive the real app through its UI or public entry point. UI
+  changes are limited to test hooks (e.g., accessibility identifiers or
+  CLI/DOM hooks) and composition-root changes to test launch wiring; any domain
+  or adapter change is its own `[Vertical]` or `[Adapter Integration]` slice.
 - `[Tidy]`: One coherent structural transformation (rename, extract seam/port,
   move files) with zero behavior change. Surface any prerequisite `[Tidy]`
   prep step first in the sequence.
@@ -59,8 +59,8 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
   fake external server or boundary stub, and each journey are separate units.
 - Start every new harness with a **walking skeleton**: one `[E2E]` slice whose
   smoke journey only proves the app launches and is observable under the
-  runner. This flushes out packaging, sandbox, signing, and entitlement issues
-  before any behavior depends on them.
+  runner. This flushes out packaging, environment, sandbox, signing, and
+  startup issues before any behavior depends on them.
 - Example sequence: `[E2E] runner launches app (smoke journey) -> [E2E] fake
   auth server answers login -> [E2E] user signs in and sees dashboard`.
 

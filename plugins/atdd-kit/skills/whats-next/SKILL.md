@@ -31,10 +31,11 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
      ```
 
 2. **Inspect repository specs & referenced files (only as needed):**
-   - Treat the compact `@Suite`/`@Test` spec index returned by
-     `collect_atdd_status` as the primary spec baseline instead of reading every
-     spec file in full. Only call `read_file` on individual spec files when
-     verifying ambiguous details not shown in the index.
+   - Treat the compact spec index (e.g., `@Suite`/`@Test`, pytest/unittest, or
+     Gherkin scenarios) returned by `collect_atdd_status` as the primary spec
+     baseline instead of reading every spec file in full. Only call `read_file`
+     on individual spec files when verifying ambiguous details not shown in the
+     index.
    - Read any workspace files referenced by unchecked (`- [ ]`) items in the
      configured TODO checklist (`todo_file` in `.agents/project.json`,
      defaulting to `todo.md`) to verify whether each item or sub-item is still

@@ -18,7 +18,7 @@ The authoritative checklist lives in `atdd-reviewer` and covers four axes:
 1. **Story & Intent Alignment (Specs):** Single conceptual rule, story match, no
    incidental setup or real adapter coupling.
 2. **Non-Trivial Assertions (Specs + Drivers):** Meaningful `Then` checks, no
-   blanket `catch` masking unexpected errors, and mutation resistance.
+   blanket `catch`/`except` masking unexpected errors, and mutation resistance.
 3. **DSL Abstraction & Ubiquitous Language (DSL):** Pure domain vocabulary with
    no HTTP, OAuth, URL, DTO, or UI leakage.
 4. **Driver Honesty & Hexagonal Wiring (Drivers):** Single domain use-case

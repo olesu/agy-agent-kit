@@ -46,6 +46,6 @@ rules live in `refactorer`.
    - Run `atdd-reviewer` (`Model: "flash"`) in parallel whenever specs, DSL, or
      driver behavior changed; skip it when the only driver-layer edit is a
      mechanical signature update in the test composition root (e.g.,
-     `TestEnvironment`).
+     `TestEnvironment` or test fixtures/conftest).
    - Stop for human review and commit before layering any behavioral slice on
      top.

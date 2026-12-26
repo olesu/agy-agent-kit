@@ -12,6 +12,8 @@ agent-kit/
 ├── lib/agent_kit_common.py     # Shared git, URI, config, and Drive helpers
 ├── templates/
 │   ├── atdd-rules.md               # Stack-agnostic ATDD & testing guardrails
+│   ├── python-hexagonal-rules.md   # Python Hexagonal, typing & ATDD rules
+│   ├── python-verify.py            # Starter Python ATDD verification script
 │   ├── swift-hexagonal-rules.md    # Swift/SwiftUI Hexagonal & Swift Testing rules
 │   ├── swift-verify.sh             # Starter SwiftPM/Xcode verification script
 │   └── swiftlint-hexagonal.yml     # Starter SwiftLint Hexagonal & test rules
@@ -188,6 +190,8 @@ python3 -B scripts/verify.py
 
 2. Keep `<repo>/GEMINI.md` focused on local architecture folders,
    language/concurrency rules, verification commands, domain actors, and a
-   concise ATDD/TDD guardrail block (see `templates/atdd-rules.md`; Swift and
-   SwiftUI Hexagonal projects can also use `templates/swift-hexagonal-rules.md`,
-   `templates/swiftlint-hexagonal.yml`, and `templates/swift-verify.sh`).
+   concise ATDD/TDD guardrail block (see `templates/atdd-rules.md`; Python
+   Hexagonal projects can use `templates/python-hexagonal-rules.md` and
+   `templates/python-verify.py`, while Swift and SwiftUI Hexagonal projects can
+   use `templates/swift-hexagonal-rules.md`, `templates/swiftlint-hexagonal.yml`,
+   and `templates/swift-verify.sh`).

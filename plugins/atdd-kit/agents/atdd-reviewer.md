@@ -29,8 +29,8 @@ files or modify repository state.
      real technology adapter coupling.
    - **Non-Trivial Assertions (Specs + Drivers):** `Then` assertions prove core
      behavior occurred (not trivial defaults); negative cases do not mask
-     unexpected errors via blanket `catch` blocks in drivers; the spec would
-     fail if the production rule under test were removed.
+     unexpected errors via blanket `catch`/`except` blocks in drivers; the
+     spec would fail if the production rule under test were removed.
    - **DSL Abstraction & Ubiquitous Language (DSL):** Actor DSLs speak pure
      domain language without leaking HTTP, OAuth, URLs, DTOs, or UI details.
    - **Driver Honesty & Hexagonal Wiring (Drivers):** Drivers call a single

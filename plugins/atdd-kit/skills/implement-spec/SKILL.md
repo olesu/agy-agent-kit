@@ -24,17 +24,19 @@ behavioral changes (strict cognitive budget) from uniform structural changes
   acceptance spec. Touching `DSL/Driver + Domain + minimal UI` is valid when it
   represents one concept and reuses existing ports, stubs, or adapters.
 - **`[Adapter Integration]` (technology boundary):** Implementing or hardening a
-  real technology adapter (HTTP, OAuth, Keychain, storage) behind an
-  established domain port, driven by a **user-authored or user-approved failing
-  integration test** against a mocked/stubbed external boundary. Never bundle a
-  new real technology adapter into a feature `[Vertical]`.
+  real technology adapter (HTTP, OAuth, credentials/Keychain,
+  filesystem/database storage) behind an established domain port, driven by a
+  **user-authored or user-approved failing integration test** against a
+  mocked/stubbed external boundary. Never bundle a new real technology adapter
+  into a feature `[Vertical]`.
 - **`[E2E]` (out-of-process harness):** Building or extending an
-  out-of-process end-to-end harness (runner target, fake external servers,
-  launch configuration) and the journey tests that drive the real app through
-  its UI or public entry point, driven by a **user-authored or user-approved
-  failing journey test**. Touch UI only for test hooks (e.g., accessibility
-  identifiers) and the composition root only for test launch wiring; split any
-  domain or adapter change into its own `[Vertical]` or `[Adapter Integration]`.
+  out-of-process end-to-end harness (test runner, fake external
+  servers/processes, launch configuration) and the journey tests that drive
+  the real app through its UI or public entry point, driven by a
+  **user-authored or user-approved failing journey test**. Touch UI only for
+  test hooks (e.g., accessibility identifiers or CLI/DOM hooks) and the
+  composition root only for test launch wiring; split any domain or adapter
+  change into its own `[Vertical]` or `[Adapter Integration]`.
   Start a new harness with a walking skeleton (one smoke journey) before adding
   journeys.
 - **`[Tidy]` (structural — zero behavior change):** One coherent structural
@@ -60,9 +62,9 @@ behavioral changes (strict cognitive budget) from uniform structural changes
   draft the test and pause for user approval. Apply the same rule to `[E2E]`
   harness code and its failing journey test.
 - **Minimal Implementation (Strict TDD / YAGNI):** Work on one failing spec at
-  a time. Implement **only** what is strictly required to make it compile and
-  pass; never write production code before a spec or unit test fails for the
-  right reasons.
+  a time. Implement **only** what is strictly required to make it
+  compile/type-check and pass; never write production code before a spec or
+  unit test fails for the right reasons.
 - **Mutation Check on Existing Behavior:** If a newly added spec turns green
   after DSL/driver wiring with no production code changes, temporarily remove or
   invert the targeted production guard/logic, run the filtered spec test to
@@ -113,9 +115,9 @@ integration, and E2E) created or modified during ATDD execution:
   - Use DRY, parameterized test helpers instead of duplicated inline stubs.
 - **E2E & Boundary-Test Isolation & Lifecycle:**
   - Override every live-config fallback and default external endpoint (e.g.,
-    launch args or env vars over `.xcconfig`, `.env`, or `Info.plist`) so
-    mocked-boundary and E2E tests can never silently hit real external
-    services.
+    CLI/launch args or env vars over `.env`, config files, `.xcconfig`, or
+    `Info.plist`) so mocked-boundary and E2E tests can never silently hit real
+    external services.
   - Enforce LIFO teardown ordering (stop client/app processes before shutting
     down local fake servers or harnesses) to prevent teardown races, spurious
     connection errors, and leaked processes.
@@ -127,7 +129,7 @@ integration, and E2E) created or modified during ATDD execution:
 - Inspect the failing acceptance spec (`[Vertical]`), mocked-boundary
   integration test (`[Adapter Integration]`), failing journey test (`[E2E]`),
   or structural target (`[Tidy]`) without modifying existing specs.
-- Extract the exact compiler error, failed assertion, or structural goal.
+- Extract the exact compiler/type error, failed assertion, or structural goal.
 
 ### Step 1.5: Pre-Edit Scope Check & Escalation Ladder
 
@@ -172,8 +174,8 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
     unit tests -> `feat(...)` wiring + green acceptance spec). Keep the
     not-yet-passing acceptance spec unstaged during intermediate commits, stage
     explicit file paths only, run `check_layer_diff` with `staged_only: true`
-    to verify staged boundaries, confirm each intermediate commit compiles and
-    passes targeted unit/existing tests, and run Step 3 on the final green
+    to verify staged boundaries, confirm each intermediate commit passes type
+    checks and targeted unit/existing tests, and run Step 3 on the final green
     wiring commit before presenting the commit log for review.
 - **`[Adapter Integration]` Entry Check:** Confirm a user-authored or
   user-approved failing mocked-boundary integration test exists before editing
@@ -225,7 +227,8 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
        security-sensitive diffs) against `GEMINI.md`.
      - Whenever specs, DSL, or driver behavior changed (skip if the only
        driver-layer edit is a mechanical signature update in the test
-       composition root such as `TestEnvironment`), invoke `atdd-reviewer`
+       composition root such as `TestEnvironment` or test fixtures/conftest),
+       invoke `atdd-reviewer`
        (`Model: "flash"`, following `atdd-review`) **in parallel** in the same
        turn.
    - Stop and present results for human review.

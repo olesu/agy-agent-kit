@@ -91,10 +91,10 @@ Present the synthesized workshop output in this structure:
 3. `[Adapter Integration]` <Real technology adapter behind domain port in 1 sentence, no compound "and"> — *Layers / Mocked boundary:* `<Adapter / port + stubbed external boundary>`
 
 ### 2. Architectural Placement
-- **Domain (`Domain/`):** <entities, domain/use-case services, or driven ports>
-- **Adapters (`Adapters/`):** <adapters / ACL / error boundaries, or "None">
-- **UI (`UI/`):** <view model / view presentation state, or "None">
-- **Tests (`Specs/` / `Dsl/` / `Driver/` / `E2ETests/`):** <spec, DSL, or E2E surface impacted>
+- **Domain (`domain/` or `Domain/`):** <entities, domain/use-case services, or driven ports>
+- **Adapters (`adapters/` or `Adapters/`):** <adapters / ACL / error boundaries, or "None">
+- **UI (`ui/` or `UI/`):** <view model / presenter / view state, or "None">
+- **Tests (`specs/` / `dsl/` / `driver/` / `e2e/` or Swift equivalents):** <spec, DSL, or E2E surface impacted>
 
 ### 3. Specification Checklist & Concrete Examples
 | # | Scenario / Rule | Input / Given | Expected Outcome / Then | Status |
