@@ -32,6 +32,10 @@ code clones.
   cross-file duplicated multi-line code blocks (normalizing whitespace and
   skipping blanks, comments, imports, delimiters, and excluded globs like
   `plugins/*/lib/**`).
+- **Import-Boundary Guard**: Parses Python files via stdlib `ast` against
+  declarative `import_boundaries` rules in `.agents/project.json` (with zero
+  extra dependencies), blocking newly added forbidden imports at edit-time and
+  scanning the full repo via `--check-import-boundaries`.
 - **`PostToolUse` + `Stop` backstop**: Violations report via `overwriteResult`.
   Only blocking findings track failing files in
   `artifactDirectoryPath/scratch/` and trigger `Stop` continuation
@@ -52,14 +56,39 @@ Override any field under `"static_guard"` in `.agents/project.json`:
 | `secret_guard` | `true` | Scan added lines for secrets and tokens |
 | `config_tamper_guard` | `true` | Guard protected lint/verify configs |
 | `clone_guard` | `true` | Detect duplicated internal/cross-file blocks |
+| `import_boundary_guard` | `true` | Enforce Python AST `import_boundaries` |
 | `clone_min_lines` | `12` | Minimum normalized lines per clone window |
 | `clone_exclude_globs` | vendored libs | Globs skipped by clone detection |
 | `python_ruff_select` | `F,B,BLE,S110,S112,E722` | Ruff rule selector |
 | `block_inline_disables` | `true` | Block added shellcheck/type disables |
 
+Define declarative Python layer-isolation rules at the top level of
+`.agents/project.json` (or inside `"static_guard"`):
+
+```json
+{
+  "import_boundaries": [
+    {
+      "name": "domain-isolation",
+      "files": ["src/*/domain/**"],
+      "forbid": ["*.adapters", "*.ui"],
+      "reason": "Domain must not import adapters or UI."
+    },
+    {
+      "name": "specs-dsl-only",
+      "files": ["tests/specs/**"],
+      "forbid": ["tests", "myapp"],
+      "allow": ["tests.dsl"],
+      "reason": "Specs may only call the DSL layer."
+    }
+  ]
+}
+```
+
 ## CLI Mode
 
-Check explicit files or all changed/untracked non-binary files:
+Check explicit files, changed/untracked non-binary files, or all Python files
+for import-boundary violations:
 
 ```sh
 python3 -B plugins/static-guard/scripts/static_guard_hook.py \
@@ -67,6 +96,9 @@ python3 -B plugins/static-guard/scripts/static_guard_hook.py \
 
 python3 -B plugins/static-guard/scripts/static_guard_hook.py \
   --check-changed --repo .
+
+python3 -B plugins/static-guard/scripts/static_guard_hook.py \
+  --check-import-boundaries --repo .
 ```
 
 ## Optional Tooling

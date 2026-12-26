@@ -9,6 +9,7 @@ from clone_guard import CLONE_SOURCE_SUFFIXES, check_clones, is_clone_excluded
 from config_tamper_guard import check_config_tamper
 from guard_models import FileReport, Finding, StaticGuardPolicy, load_policy
 from guard_state import collect_changed_files, read_git_baseline, read_git_diff
+from import_boundary_guard import check_import_boundaries
 from integrity_guard import check_test_integrity
 from python_lint_guard import check_python_file
 from secret_guard import check_secrets
@@ -131,6 +132,9 @@ def check_file(file_path: Path, workspace_root: Path) -> FileReport | None:
         file_path, rel_path, workspace_root, current_source, baseline_source, diff_text, policy
     )
     findings.extend(check_test_integrity(rel_path, current_source, diff_text, policy))
+    findings.extend(
+        check_import_boundaries(rel_path, current_source, baseline_source, policy)
+    )
     findings.extend(check_secrets(current_source, diff_text, policy))
     findings.extend(
         check_config_tamper(rel_path, current_source, baseline_source, diff_text, policy)

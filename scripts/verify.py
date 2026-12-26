@@ -57,6 +57,17 @@ def main() -> int:
             ],
         ),
         (
+            "Static guard (import boundaries)",
+            [
+                sys.executable,
+                "-B",
+                "plugins/static-guard/scripts/static_guard_hook.py",
+                "--check-import-boundaries",
+                "--repo",
+                ".",
+            ],
+        ),
+        (
             "Markdown lint",
             [markdownlint_bin, "**/*.md"],
         ),

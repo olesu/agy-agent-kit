@@ -19,8 +19,9 @@ for _path in (str(_SCRIPTS_DIR), str(_LIB_DIR)):
     if Path(_path).is_dir() and _path not in sys.path:
         sys.path.insert(0, _path)
 
+from agent_kit_common import load_repo_config  # noqa: E402
 from guard_dispatch import BINARY_SUFFIXES, check_file, is_guardable_file  # noqa: E402
-from guard_models import FileReport, format_report  # noqa: E402
+from guard_models import FileReport, format_report, load_policy  # noqa: E402
 from guard_state import (  # noqa: E402
     STATE_FILENAME,
     collect_changed_files,
@@ -33,6 +34,7 @@ from guard_state import (  # noqa: E402
     sync_remaining_state,
     update_failing,
 )
+from import_boundary_guard import scan_repo_import_boundaries  # noqa: E402
 
 
 CheckFileFn = Callable[[Path, Path], FileReport | None]
@@ -176,6 +178,18 @@ def _run_targets(
     return 1 if has_blocking else 0
 
 
+def _run_import_boundaries(repo_root: Path, stdout: TextIO) -> int:
+    try:
+        policy = load_policy(load_repo_config(repo_root))
+    except ValueError as exc:
+        sys.stderr.write(f"ERROR: {exc}\n")
+        return 1
+    reports = scan_repo_import_boundaries(repo_root.resolve(), policy)
+    if reports:
+        stdout.write("\n\n".join(format_report(r) for r in reports) + "\n")
+    return 1 if any(r.blocking_findings for r in reports) else 0
+
+
 def _run_cli(
     args_list: Sequence[str], stdout: TextIO, check_file_fn: CheckFileFn
 ) -> int:
@@ -187,8 +201,15 @@ def _run_cli(
         action="store_true",
         help="Check changed and untracked non-binary files via git status.",
     )
+    group.add_argument(
+        "--check-import-boundaries",
+        action="store_true",
+        help="Scan all Python files in --repo against import_boundaries rules.",
+    )
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repository root.")
     parsed = parser.parse_args(args_list)
+    if parsed.check_import_boundaries:
+        return _run_import_boundaries(parsed.repo, stdout)
     if parsed.check_changed:
         targets = collect_changed_files(parsed.repo, BINARY_SUFFIXES)
         return _run_targets(targets, parsed.repo, stdout, check_file_fn)

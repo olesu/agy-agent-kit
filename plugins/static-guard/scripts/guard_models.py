@@ -43,6 +43,17 @@ class FileReport:
 
 
 @dataclass(frozen=True, slots=True)
+class ImportBoundaryRule:
+    """Declarative rule forbidding matching Python imports in matched files."""
+
+    name: str
+    files: tuple[str, ...]
+    forbid: tuple[str, ...]
+    allow: tuple[str, ...] = ()
+    reason: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class StaticGuardPolicy:
     """Effective static-guard policy resolved from defaults and project config."""
 
@@ -55,10 +66,12 @@ class StaticGuardPolicy:
     secret_guard: bool = True
     config_tamper_guard: bool = True
     clone_guard: bool = True
+    import_boundary_guard: bool = True
     clone_min_lines: int = 12
     clone_exclude_globs: tuple[str, ...] = DEFAULT_CLONE_EXCLUDE_GLOBS
     python_ruff_select: str = DEFAULT_RUFF_SELECT
     block_inline_disables: bool = True
+    import_boundaries: tuple[ImportBoundaryRule, ...] = ()
 
 
 _BOOL_FIELDS: tuple[str, ...] = (
@@ -71,6 +84,7 @@ _BOOL_FIELDS: tuple[str, ...] = (
     "secret_guard",
     "config_tamper_guard",
     "clone_guard",
+    "import_boundary_guard",
     "block_inline_disables",
 )
 
@@ -115,27 +129,98 @@ def _parse_globs(
     return tuple(p.strip() for p in val)
 
 
+def _parse_non_empty_list(
+    raw: Mapping[str, Any],
+    key: str,
+    label: str,
+    *,
+    required: bool,
+) -> tuple[str, ...]:
+    val = raw.get(key)
+    if val is None and not required:
+        return ()
+    if not isinstance(val, list) or (required and not val):
+        raise ValueError(f"{label}.{key} must be a non-empty list of strings")
+    return tuple(_validate_list_item(item, f"{label}.{key}") for item in val)
+
+
+def _normalize_boundary_paths(paths: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(item.replace("\\", "/").removeprefix("./") for item in paths)
+
+
+def _validate_list_item(item: object, label: str) -> str:
+    if not isinstance(item, str) or not item.strip():
+        raise ValueError(f"{label} entries must be non-empty strings")
+    return item.strip()
+
+
+def _parse_optional_str(
+    raw: Mapping[str, Any], key: str, label: str, *, allow_empty: bool, default: str
+) -> str:
+    val = raw.get(key)
+    if val is None:
+        return default
+    if not isinstance(val, str) or (not allow_empty and not val.strip()):
+        qual = "string" if allow_empty else "non-empty string"
+        raise ValueError(f"{label}.{key} must be a {qual}")
+    return val.strip()
+
+
+def _parse_boundary_rule(raw_rule: object, idx: int) -> ImportBoundaryRule:
+    label = f"import_boundaries[{idx}]"
+    if not isinstance(raw_rule, Mapping):
+        raise ValueError(f"{label} must be a JSON object")
+    name = _parse_optional_str(
+        raw_rule, "name", label, allow_empty=False, default=f"rule-{idx}"
+    )
+    reason = _parse_optional_str(
+        raw_rule, "reason", label, allow_empty=True, default=""
+    )
+    files = _normalize_boundary_paths(
+        _parse_non_empty_list(raw_rule, "files", label, required=True)
+    )
+    forbid = _parse_non_empty_list(raw_rule, "forbid", label, required=True)
+    allow = _parse_non_empty_list(raw_rule, "allow", label, required=False)
+    return ImportBoundaryRule(
+        name=name, files=files, forbid=forbid, allow=allow, reason=reason
+    )
+
+
+def _parse_import_boundaries(
+    repo_config: Mapping[str, Any], raw_guard: Mapping[str, Any]
+) -> tuple[ImportBoundaryRule, ...]:
+    raw_rules = repo_config.get("import_boundaries")
+    if raw_rules is None:
+        raw_rules = raw_guard.get("import_boundaries")
+    if raw_rules is None:
+        return ()
+    if not isinstance(raw_rules, list):
+        raise ValueError("import_boundaries must be a JSON array")
+    return tuple(_parse_boundary_rule(item, idx) for idx, item in enumerate(raw_rules))
+
+
 def load_policy(repo_config: Mapping[str, Any]) -> StaticGuardPolicy:
-    """Load StaticGuardPolicy from `.agents/project.json` `static_guard` section."""
+    """Load StaticGuardPolicy from `.agents/project.json` config sections."""
     defaults = StaticGuardPolicy()
     raw = repo_config.get("static_guard")
-    if raw is None:
-        return defaults
-    if not isinstance(raw, Mapping):
+    if raw is not None and not isinstance(raw, Mapping):
         raise ValueError("static_guard config must be a JSON object")
+    raw_map: Mapping[str, Any] = raw if raw is not None else {}
 
     bool_kwargs = {
-        key: _parse_bool(raw, key, getattr(defaults, key)) for key in _BOOL_FIELDS
+        key: _parse_bool(raw_map, key, getattr(defaults, key)) for key in _BOOL_FIELDS
     }
-    ruff_select = _parse_str(raw, "python_ruff_select", defaults.python_ruff_select)
-    clone_min = _parse_int(raw, "clone_min_lines", defaults.clone_min_lines, minimum=4)
+    ruff_select = _parse_str(raw_map, "python_ruff_select", defaults.python_ruff_select)
+    clone_min = _parse_int(raw_map, "clone_min_lines", defaults.clone_min_lines, minimum=4)
     clone_excludes = _parse_globs(
-        raw, "clone_exclude_globs", defaults.clone_exclude_globs
+        raw_map, "clone_exclude_globs", defaults.clone_exclude_globs
     )
+    boundaries = _parse_import_boundaries(repo_config, raw_map)
     return StaticGuardPolicy(
         python_ruff_select=ruff_select,
         clone_min_lines=clone_min,
         clone_exclude_globs=clone_excludes,
+        import_boundaries=boundaries,
         **bool_kwargs,
     )
 
