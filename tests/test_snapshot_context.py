@@ -240,11 +240,18 @@ class SnapshotContextTests(unittest.TestCase):
         self.assertNotIn("NestedView.swift", comp_section)
 
     def test_get_profile_extractor_returns_registered_profiles(self) -> None:
-        self.assertEqual(snapshot_context.VALID_PROFILES, ("generic", "swift-hexagonal"))
+        self.assertEqual(
+            snapshot_context.VALID_PROFILES,
+            ("generic", "swift-hexagonal", "python-hexagonal"),
+        )
         self.assertEqual(snapshot_context.get_profile_extractor("generic").name, "generic")
         self.assertEqual(
             snapshot_context.get_profile_extractor("swift-hexagonal").name,
             "swift-hexagonal",
+        )
+        self.assertEqual(
+            snapshot_context.get_profile_extractor("python-hexagonal").name,
+            "python-hexagonal",
         )
 
     def test_get_profile_extractor_rejects_unknown_profile(self) -> None:

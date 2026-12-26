@@ -32,6 +32,14 @@ from agent_kit_common import (
     run_git,
     to_file_uri,
 )
+import snapshot_gherkin
+from snapshot_python import (
+    extract_python_driver_protocols,
+    extract_python_dsl_surface,
+    extract_python_spec_entries,
+    extract_python_specs,
+)
+import snapshot_python_source
 from snapshot_swift import (
     extract_driver_protocols,
     extract_dsl_surface,
@@ -40,7 +48,7 @@ from snapshot_swift import (
     find_swift_files,
 )
 
-LayerExtractor = Callable[[Path, str], list[str]]
+LayerExtractor = Callable[[Path, str, Mapping[str, Any]], list[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,12 +77,8 @@ class ProfileExtractor:
     extract_sources: LayerExtractor
 
 
-_SWIFT_DEFAULT_PATHS = ProfilePaths(
-    specs_dir="Tests/Specs",
-    dsl_dir="Tests/Dsl",
-    driver_dir="Tests/Driver",
-    sources_dir="Sources",
-)
+_SWIFT_DEFAULT_PATHS = ProfilePaths("Tests/Specs", "Tests/Dsl", "Tests/Driver", "Sources")
+_PYTHON_DEFAULT_PATHS = ProfilePaths("tests/specs", "tests/dsl", "tests/driver", "src")
 
 
 def resolve_config_path(
@@ -106,30 +110,55 @@ def list_directory_files(repo_root: Path, rel_dir: str) -> list[str]:
     return [f"- `{p.relative_to(repo_root).as_posix()}`" for p in files]
 
 
+def _adapt_layer(fn: Callable[[Path, str], list[str]]) -> LayerExtractor:
+    return lambda repo_root, rel_dir, _config: fn(repo_root, rel_dir)
+
+
+def _make_specs_extractor(
+    rest_fn: Callable[[Path, Path, str], list[str]], empty_msg: str
+) -> LayerExtractor:
+    def _extract(repo_root: Path, specs_rel: str, _config: Mapping[str, Any]) -> list[str]:
+        specs_dir = repo_root / specs_rel
+        if not specs_dir.is_dir():
+            return [f"({specs_rel} directory not found)"]
+        features = snapshot_gherkin.extract_feature_entries(repo_root, specs_dir)
+        return [*features, *rest_fn(repo_root, specs_dir, specs_rel)] or [empty_msg]
+
+    return _extract
+
+
+def _non_feature_files(repo_root: Path, specs_dir: Path, _specs_rel: str) -> list[str]:
+    return [
+        f"- `{p.relative_to(repo_root).as_posix()}`"
+        for p in sorted(specs_dir.rglob("*"))
+        if _is_visible_repo_file(p) and p.suffix != ".feature"
+    ]
+
+
+def _extract_python_sources(repo_root: Path, sources_rel: str, config: Mapping[str, Any]) -> list[str]:
+    layers = snapshot_python_source.resolve_source_layers(config)
+    return snapshot_python_source.extract_python_sources_map(repo_root, sources_rel, source_layers=layers)
+
+
+_LIST_LAYER = _adapt_layer(list_directory_files)
+
 PROFILE_EXTRACTORS: dict[str, ProfileExtractor] = {
     "generic": ProfileExtractor(
-        name="generic",
-        default_paths=_SWIFT_DEFAULT_PATHS,
-        specs_heading="Specs",
-        dsl_heading="DSL",
-        driver_heading="Drivers",
-        sources_heading="Sources",
-        extract_specs=list_directory_files,
-        extract_dsl=list_directory_files,
-        extract_drivers=list_directory_files,
-        extract_sources=list_directory_files,
+        "generic", _SWIFT_DEFAULT_PATHS, "Specs", "DSL", "Drivers", "Sources",
+        _make_specs_extractor(_non_feature_files, "- (none)"),
+        _LIST_LAYER, _LIST_LAYER, _LIST_LAYER,
     ),
     "swift-hexagonal": ProfileExtractor(
-        name="swift-hexagonal",
-        default_paths=_SWIFT_DEFAULT_PATHS,
-        specs_heading="Existing Specs",
-        dsl_heading="Existing DSL Surface",
-        driver_heading="Driver Protocols",
-        sources_heading="Hexagonal Source Map",
-        extract_specs=extract_specs,
-        extract_dsl=extract_dsl_surface,
-        extract_drivers=extract_driver_protocols,
-        extract_sources=extract_sources_map,
+        "swift-hexagonal", _SWIFT_DEFAULT_PATHS,
+        "Existing Specs", "Existing DSL Surface", "Driver Protocols", "Hexagonal Source Map",
+        _make_specs_extractor(lambda r, d, s: extract_specs(r, s) if find_swift_files(d) else [], "(no spec files found)"),
+        _adapt_layer(extract_dsl_surface), _adapt_layer(extract_driver_protocols), _adapt_layer(extract_sources_map),
+    ),
+    "python-hexagonal": ProfileExtractor(
+        "python-hexagonal", _PYTHON_DEFAULT_PATHS,
+        "Existing Specs", "Existing DSL Surface", "Driver Protocols", "Hexagonal Source Map",
+        _make_specs_extractor(lambda r, d, _s: extract_python_spec_entries(r, d), "(no spec files found)"),
+        _adapt_layer(extract_python_dsl_surface), _adapt_layer(extract_python_driver_protocols), _extract_python_sources,
     ),
 }
 
@@ -233,16 +262,16 @@ def build_snapshot(
         "# Three Amigos Context Snapshot",
         "",
         f"## {extractor.specs_heading} (`{specs_rel}/`)",
-        *extractor.extract_specs(repo_root, specs_rel),
+        *extractor.extract_specs(repo_root, specs_rel, config),
         "",
         f"## {extractor.dsl_heading} (`{dsl_rel}/`)",
-        *extractor.extract_dsl(repo_root, dsl_rel),
+        *extractor.extract_dsl(repo_root, dsl_rel, config),
         "",
         f"## {extractor.driver_heading} (`{driver_rel}/`)",
-        *extractor.extract_drivers(repo_root, driver_rel),
+        *extractor.extract_drivers(repo_root, driver_rel, config),
         "",
         f"## {extractor.sources_heading} (`{sources_rel}/`)",
-        *extractor.extract_sources(repo_root, sources_rel),
+        *extractor.extract_sources(repo_root, sources_rel, config),
     ]
 
     errors: list[str] = []
@@ -263,32 +292,11 @@ def build_snapshot(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(
-        description="Snapshot specs, DSL, drivers, sources, and Drive workshops."
-    )
-    parser.add_argument(
-        "--repo",
-        type=Path,
-        default=Path.cwd(),
-        help="Repository root (default: current directory).",
-    )
-    parser.add_argument(
-        "--profile",
-        choices=VALID_PROFILES,
-        default=None,
-        help="Snapshot profile (overrides .agents/project.json snapshot_profile).",
-    )
-    parser.add_argument(
-        "--drive-dir",
-        type=Path,
-        default=None,
-        help="Explicit ATDD docs folder (overrides env, .agents/project.json, and default glob).",
-    )
-    parser.add_argument(
-        "--no-drive",
-        action="store_true",
-        help="Skip external workshop lookup.",
-    )
+    parser = argparse.ArgumentParser(description="Snapshot specs, DSL, drivers, sources, and Drive workshops.")
+    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repository root (default: current directory).")
+    parser.add_argument("--profile", choices=VALID_PROFILES, default=None, help="Snapshot profile (overrides .agents/project.json snapshot_profile).")
+    parser.add_argument("--drive-dir", type=Path, default=None, help="Explicit ATDD docs folder (overrides env, .agents/project.json, and default glob).")
+    parser.add_argument("--no-drive", action="store_true", help="Skip external workshop lookup.")
     return parser.parse_args(argv)
 
 
@@ -322,22 +330,11 @@ def main(
 
 
 __all__ = [
-    "PROFILE_EXTRACTORS",
-    "VALID_PROFILES",
-    "ProfileExtractor",
-    "ProfilePaths",
-    "build_snapshot",
-    "collect_existing_workshops",
-    "extract_driver_protocols",
-    "extract_dsl_surface",
-    "extract_sources_map",
-    "extract_specs",
-    "find_swift_files",
-    "get_profile_extractor",
-    "list_directory_files",
-    "main",
-    "parse_args",
-    "resolve_config_path",
+    "PROFILE_EXTRACTORS", "VALID_PROFILES", "ProfileExtractor", "ProfilePaths",
+    "build_snapshot", "collect_existing_workshops", "extract_driver_protocols",
+    "extract_dsl_surface", "extract_python_driver_protocols", "extract_python_dsl_surface",
+    "extract_python_specs", "extract_sources_map", "extract_specs", "find_swift_files",
+    "get_profile_extractor", "list_directory_files", "main", "parse_args", "resolve_config_path",
 ]
 
 
