@@ -23,6 +23,7 @@ SCRIPTS_DIR = (
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import snapshot_context  # noqa: E402
+import snapshot_swift_source  # noqa: E402
 
 
 class SnapshotContextTests(unittest.TestCase):
@@ -237,6 +238,32 @@ class SnapshotContextTests(unittest.TestCase):
         self.assertNotIn("DomainItem.swift", comp_section)
         self.assertNotIn("AdapterItem.swift", comp_section)
         self.assertNotIn("NestedView.swift", comp_section)
+
+    def test_get_profile_extractor_returns_registered_profiles(self) -> None:
+        self.assertEqual(snapshot_context.VALID_PROFILES, ("generic", "swift-hexagonal"))
+        self.assertEqual(snapshot_context.get_profile_extractor("generic").name, "generic")
+        self.assertEqual(
+            snapshot_context.get_profile_extractor("swift-hexagonal").name,
+            "swift-hexagonal",
+        )
+
+    def test_get_profile_extractor_rejects_unknown_profile(self) -> None:
+        with self.assertRaises(ValueError):
+            snapshot_context.get_profile_extractor("unknown-profile")
+
+    def test_swift_lexer_strips_block_comments_and_interpolated_braces(self) -> None:
+        state = snapshot_swift_source.SwiftLexerState()
+        line_one = snapshot_swift_source.strip_comments_and_strings("let a = 1 /* open", state)
+        line_two = snapshot_swift_source.strip_comments_and_strings("} close */ let b = 2", state)
+        line_three = snapshot_swift_source.strip_comments_and_strings(
+            r'let s = "hi \"\(fn())\" {not brace}" // tail {', state
+        )
+
+        self.assertNotIn("open", line_one)
+        self.assertNotIn("}", line_two)
+        self.assertIn("let b = 2", line_two)
+        self.assertIn("fn()", line_three)
+        self.assertNotIn("{", line_three)
 
 
 if __name__ == "__main__":
