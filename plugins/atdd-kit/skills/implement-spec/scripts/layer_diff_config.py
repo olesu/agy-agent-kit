@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 import re
 from typing import Any
+
+from layer_diff_presets import (
+    DEFAULT_PROTECTED_EXTRA,
+    VALID_GATE_PROFILES,
+    build_profile_layers,
+    normalize_rel_path,
+)
 
 
 @dataclass(frozen=True)
@@ -16,6 +22,7 @@ class ModeSpec:
     name: str
     aliases: tuple[str, ...]
     default_layers: tuple[str, ...]
+    optional_layers: tuple[str, ...] = ()
 
 
 MODE_SPECS: tuple[ModeSpec, ...] = (
@@ -23,6 +30,7 @@ MODE_SPECS: tuple[ModeSpec, ...] = (
         name="vertical",
         aliases=(),
         default_layers=("dsl", "driver", "domain", "ui", "composition", "unit_tests"),
+        optional_layers=("steps", "test_doubles"),
     ),
     ModeSpec(
         name="adapter",
@@ -48,6 +56,7 @@ MODE_SPECS: tuple[ModeSpec, ...] = (
             "adapter_tests",
             "e2e",
         ),
+        optional_layers=("steps", "test_doubles"),
     ),
 )
 
@@ -69,17 +78,6 @@ MODE_ALIASES: dict[str, str] = _build_mode_aliases(MODE_SPECS)
 DEFAULT_MODES: dict[str, tuple[str, ...]] = {
     spec.name: spec.default_layers for spec in MODE_SPECS
 }
-
-DEFAULT_PROTECTED_EXTRA = (
-    ".swiftlint.yml",
-    ".swiftlint*.yml",
-    ".markdownlint.json",
-    ".markdownlint-cli2.*",
-    ".agents/project.json",
-    "scripts/verify.sh",
-    "scripts/verify.py",
-    "verify.sh",
-)
 
 
 @dataclass(frozen=True)
@@ -104,66 +102,33 @@ def normalize_mode(raw: str) -> str:
     return canonical
 
 
-def normalize_rel_path(raw: str) -> str:
-    """Normalize a repository-relative path or glob pattern to clean POSIX form."""
-    cleaned = raw.strip().replace("\\", "/")
-    while cleaned.startswith("./"):
-        cleaned = cleaned[2:]
-    return cleaned
-
-
-def _clean_rel_dir(config: Mapping[str, Any], key: str, default: str) -> str:
-    raw = config.get(key)
-    if isinstance(raw, str) and raw.strip():
-        cleaned = normalize_rel_path(raw).rstrip("/")
-        if cleaned:
-            return cleaned
-    return default
+def _default_modes_for_layers(
+    layers: Mapping[str, tuple[str, ...]],
+    *,
+    filter_defaults: bool,
+) -> dict[str, tuple[str, ...]]:
+    modes: dict[str, tuple[str, ...]] = {}
+    for spec in MODE_SPECS:
+        base = (
+            tuple(name for name in spec.default_layers if name in layers)
+            if filter_defaults
+            else spec.default_layers
+        )
+        optional = tuple(
+            name for name in spec.optional_layers if name in layers and name not in base
+        )
+        modes[spec.name] = (*base, *optional)
+    return modes
 
 
 def default_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateConfig:
     """Build default Hexagonal layers, modes, and protected paths from repo config."""
     cfg = repo_config or {}
-    specs_dir = _clean_rel_dir(cfg, "specs_dir", "Tests/Specs")
-    dsl_dir = _clean_rel_dir(cfg, "dsl_dir", "Tests/Dsl")
-    driver_dir = _clean_rel_dir(cfg, "driver_dir", "Tests/Driver")
-    sources_dir = _clean_rel_dir(cfg, "sources_dir", "Sources")
-
-    specs_parent = Path(specs_dir).parent.as_posix()
-    tests_root = specs_parent if specs_parent not in ("", ".") else "Tests"
-    raw_e2e_dir = _clean_rel_dir(cfg, "e2e_dir", "")
-    e2e_globs: tuple[str, ...] = (
-        (f"{raw_e2e_dir}/**",)
-        if raw_e2e_dir
-        else (f"{tests_root}/E2ETests/**", f"{tests_root}/*E2ETests/**")
-    )
-
-    layers: dict[str, tuple[str, ...]] = {
-        "specs": (f"{specs_dir}/**",),
-        "dsl": (f"{dsl_dir}/**",),
-        "driver": (f"{driver_dir}/**",),
-        "domain": (f"{sources_dir}/Domain/**",),
-        "adapters": (f"{sources_dir}/Adapters/**",),
-        "ui": (f"{sources_dir}/UI/**",),
-        "composition": (f"{sources_dir}/*",),
-        "adapter_tests": (
-            f"{tests_root}/AdapterTests/**",
-            f"{tests_root}/*AdapterTests/**",
-            f"{tests_root}/IntegrationTests/**",
-            f"{tests_root}/*IntegrationTests/**",
-        ),
-        "unit_tests": (
-            f"{tests_root}/UnitTests/**",
-            f"{tests_root}/*UnitTests/**",
-            f"{tests_root}/DomainTests/**",
-            f"{tests_root}/UITests/**",
-        ),
-        "e2e": e2e_globs,
-    }
+    layers, specs_dir = build_profile_layers(cfg)
     protected_paths = (f"{specs_dir}/**", *DEFAULT_PROTECTED_EXTRA)
     return GateConfig(
         layers=layers,
-        modes=dict(DEFAULT_MODES),
+        modes=_default_modes_for_layers(layers, filter_defaults=False),
         protected_paths=protected_paths,
     )
 
@@ -256,27 +221,12 @@ def _parse_mode_entry(
     return norm_mode, resolved_names
 
 
-def _filter_modes_to_layers(
-    default_modes: Mapping[str, tuple[str, ...]],
-    layers: Mapping[str, tuple[str, ...]],
-) -> dict[str, tuple[str, ...]]:
-    return {
-        mode_name: tuple(name for name in allowed if name in layers)
-        for mode_name, allowed in default_modes.items()
-    }
-
-
 def _resolve_modes(
     raw_gate: Mapping[str, Any],
-    default_modes: Mapping[str, tuple[str, ...]],
     layers: Mapping[str, tuple[str, ...]],
     custom_layers_provided: bool,
 ) -> dict[str, tuple[str, ...]]:
-    modes = (
-        _filter_modes_to_layers(default_modes, layers)
-        if custom_layers_provided
-        else dict(default_modes)
-    )
+    modes = _default_modes_for_layers(layers, filter_defaults=custom_layers_provided)
     if "modes" not in raw_gate or raw_gate["modes"] is None:
         return modes
     raw_modes = raw_gate["modes"]
@@ -290,18 +240,18 @@ def _resolve_modes(
 
 def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateConfig:
     """Resolve GateConfig by merging optional `layer_diff_gate` overrides with defaults."""
-    defaults = default_gate_config(repo_config)
     cfg = repo_config or {}
     raw_gate = cfg.get("layer_diff_gate")
-    if raw_gate is None:
-        return defaults
-    if not isinstance(raw_gate, dict):
+    if raw_gate is not None and not isinstance(raw_gate, dict):
         raise ValueError(
             "Invalid 'layer_diff_gate' in .agents/project.json: must be a JSON object."
         )
+    defaults = default_gate_config(cfg)
+    if raw_gate is None:
+        return defaults
     layers, custom_layers_provided = _resolve_layers(raw_gate, defaults.layers)
     protected_paths = _resolve_protected_paths(raw_gate, defaults.protected_paths)
-    modes = _resolve_modes(raw_gate, defaults.modes, layers, custom_layers_provided)
+    modes = _resolve_modes(raw_gate, layers, custom_layers_provided)
     return GateConfig(layers=layers, modes=modes, protected_paths=protected_paths)
 
 
@@ -310,6 +260,7 @@ __all__ = [
     "DEFAULT_PROTECTED_EXTRA",
     "MODE_ALIASES",
     "MODE_SPECS",
+    "VALID_GATE_PROFILES",
     "VALID_MODES",
     "GateConfig",
     "ModeSpec",
