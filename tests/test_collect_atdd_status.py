@@ -237,6 +237,90 @@ class CollectAtddStatusTests(unittest.TestCase):
         self.assertIn("ERROR: ATDD Drive folder not found", err_text)
         self.assertIn("ERROR: git status -s failed (1): git failed", err_text)
 
+    def test_collect_spec_index_uses_python_hexagonal_default_specs_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / ".agents").mkdir()
+            (repo / "tests" / "specs").mkdir(parents=True)
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"snapshot_profile": "python-hexagonal"}), encoding="utf-8"
+            )
+            (repo / "tests" / "specs" / "test_orders.py").write_text(
+                'def test_places_order() -> None:\n    """Places a valid order."""\n',
+                encoding="utf-8",
+            )
+            index = "\n".join(collect_atdd_status.collect_spec_index(repo))
+
+        self.assertIn("=== SPEC INDEX (tests/specs/) ===", index)
+        self.assertIn('`test_places_order()`: "Places a valid order."', index)
+
+    def test_collect_spec_index_extracts_gherkin_feature_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "Tests" / "Specs").mkdir(parents=True)
+            (repo / "Tests" / "Specs" / "billing.feature").write_text(
+                "Feature: Billing\n"
+                "  Scenario: Send invoice\n"
+                "  Scenario Outline: Apply discount\n",
+                encoding="utf-8",
+            )
+            index = "\n".join(collect_atdd_status.collect_spec_index(repo))
+
+        self.assertIn("`Feature: Billing`", index)
+        self.assertIn('`Scenario`: "Send invoice"', index)
+        self.assertIn('`Scenario Outline`: "Apply discount"', index)
+
+    def test_collect_spec_index_combines_feature_and_python_specs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / ".agents").mkdir()
+            (repo / "tests" / "specs").mkdir(parents=True)
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"snapshot_profile": "python-hexagonal"}), encoding="utf-8"
+            )
+            (repo / "tests" / "specs" / "cart.feature").write_text(
+                "Feature: Cart\n  Scenario: Adds item\n", encoding="utf-8"
+            )
+            (repo / "tests" / "specs" / "test_cart.py").write_text(
+                "def test_adds_item() -> None:\n    pass\n", encoding="utf-8"
+            )
+            (repo / "tests" / "specs" / "conftest.py").write_text(
+                "def helper() -> None:\n    pass\n", encoding="utf-8"
+            )
+            index = "\n".join(collect_atdd_status.collect_spec_index(repo))
+
+        self.assertIn("`Feature: Cart`", index)
+        self.assertIn("`test_adds_item()`", index)
+        self.assertNotIn("conftest.py", index)
+
+    def test_collect_spec_index_auto_detects_python_specs_without_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "Tests" / "Specs").mkdir(parents=True)
+            (repo / "Tests" / "Specs" / "test_auth.py").write_text(
+                "def test_logs_in() -> None:\n    pass\n", encoding="utf-8"
+            )
+            index = "\n".join(collect_atdd_status.collect_spec_index(repo))
+
+        self.assertIn("=== SPEC INDEX (Tests/Specs/) ===", index)
+        self.assertIn("`test_logs_in()`", index)
+
+    def test_collect_spec_index_generic_mixed_feature_and_other_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "Tests" / "Specs").mkdir(parents=True)
+            (repo / "Tests" / "Specs" / "search.feature").write_text(
+                "Feature: Search\n  Scenario: Finds match\n", encoding="utf-8"
+            )
+            (repo / "Tests" / "Specs" / "checkout.spec.ts").write_text(
+                "// spec\n", encoding="utf-8"
+            )
+            index = "\n".join(collect_atdd_status.collect_spec_index(repo))
+
+        self.assertEqual(index.count("Tests/Specs/search.feature"), 1)
+        self.assertIn("`Feature: Search`", index)
+        self.assertIn("Tests/Specs/checkout.spec.ts", index)
+
 
 if __name__ == "__main__":
     unittest.main()

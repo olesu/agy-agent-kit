@@ -32,14 +32,13 @@ from agent_kit_common import (
     run_git,
     to_file_uri,
 )
-import snapshot_gherkin
 from snapshot_python import (
     extract_python_driver_protocols,
     extract_python_dsl_surface,
-    extract_python_spec_entries,
     extract_python_specs,
 )
 import snapshot_python_source
+from snapshot_spec_index import extract_spec_index, is_visible_repo_file
 from snapshot_swift import (
     extract_driver_protocols,
     extract_dsl_surface,
@@ -92,19 +91,13 @@ def resolve_config_path(
     return resolved, rel_str
 
 
-def _is_visible_repo_file(path: Path) -> bool:
-    return path.is_file() and not any(
-        part.startswith(".") or part == "__pycache__" for part in path.parts
-    )
-
-
 def list_directory_files(repo_root: Path, rel_dir: str) -> list[str]:
     """List sorted non-hidden files under rel_dir for generic repo snapshots."""
     target = repo_root / rel_dir
     if not target.is_dir():
         return [f"({rel_dir} directory not found)"]
 
-    files = sorted(p for p in target.rglob("*") if _is_visible_repo_file(p))
+    files = sorted(p for p in target.rglob("*") if is_visible_repo_file(p))
     if not files:
         return ["- (none)"]
     return [f"- `{p.relative_to(repo_root).as_posix()}`" for p in files]
@@ -114,25 +107,10 @@ def _adapt_layer(fn: Callable[[Path, str], list[str]]) -> LayerExtractor:
     return lambda repo_root, rel_dir, _config: fn(repo_root, rel_dir)
 
 
-def _make_specs_extractor(
-    rest_fn: Callable[[Path, Path, str], list[str]], empty_msg: str
-) -> LayerExtractor:
-    def _extract(repo_root: Path, specs_rel: str, _config: Mapping[str, Any]) -> list[str]:
-        specs_dir = repo_root / specs_rel
-        if not specs_dir.is_dir():
-            return [f"({specs_rel} directory not found)"]
-        features = snapshot_gherkin.extract_feature_entries(repo_root, specs_dir)
-        return [*features, *rest_fn(repo_root, specs_dir, specs_rel)] or [empty_msg]
-
-    return _extract
-
-
-def _non_feature_files(repo_root: Path, specs_dir: Path, _specs_rel: str) -> list[str]:
-    return [
-        f"- `{p.relative_to(repo_root).as_posix()}`"
-        for p in sorted(specs_dir.rglob("*"))
-        if _is_visible_repo_file(p) and p.suffix != ".feature"
-    ]
+def _specs_for_profile(profile_name: str) -> LayerExtractor:
+    return lambda repo_root, specs_rel, _config: extract_spec_index(
+        repo_root, specs_rel, profile=profile_name
+    )
 
 
 def _extract_python_sources(repo_root: Path, sources_rel: str, config: Mapping[str, Any]) -> list[str]:
@@ -145,24 +123,30 @@ _LIST_LAYER = _adapt_layer(list_directory_files)
 PROFILE_EXTRACTORS: dict[str, ProfileExtractor] = {
     "generic": ProfileExtractor(
         "generic", _SWIFT_DEFAULT_PATHS, "Specs", "DSL", "Drivers", "Sources",
-        _make_specs_extractor(_non_feature_files, "- (none)"),
+        _specs_for_profile("generic"),
         _LIST_LAYER, _LIST_LAYER, _LIST_LAYER,
     ),
     "swift-hexagonal": ProfileExtractor(
         "swift-hexagonal", _SWIFT_DEFAULT_PATHS,
         "Existing Specs", "Existing DSL Surface", "Driver Protocols", "Hexagonal Source Map",
-        _make_specs_extractor(lambda r, d, s: extract_specs(r, s) if find_swift_files(d) else [], "(no spec files found)"),
+        _specs_for_profile("swift-hexagonal"),
         _adapt_layer(extract_dsl_surface), _adapt_layer(extract_driver_protocols), _adapt_layer(extract_sources_map),
     ),
     "python-hexagonal": ProfileExtractor(
         "python-hexagonal", _PYTHON_DEFAULT_PATHS,
         "Existing Specs", "Existing DSL Surface", "Driver Protocols", "Hexagonal Source Map",
-        _make_specs_extractor(lambda r, d, _s: extract_python_spec_entries(r, d), "(no spec files found)"),
+        _specs_for_profile("python-hexagonal"),
         _adapt_layer(extract_python_dsl_surface), _adapt_layer(extract_python_driver_protocols), _extract_python_sources,
     ),
 }
 
 VALID_PROFILES: tuple[str, ...] = tuple(PROFILE_EXTRACTORS)
+
+
+def default_specs_dir(profile: str) -> str:
+    """Return the default specs directory for profile (falling back to Tests/Specs)."""
+    extractor = PROFILE_EXTRACTORS.get(profile)
+    return extractor.default_paths.specs_dir if extractor is not None else _SWIFT_DEFAULT_PATHS.specs_dir
 
 
 def get_profile_extractor(profile: str) -> ProfileExtractor:
@@ -331,9 +315,9 @@ def main(
 
 __all__ = [
     "PROFILE_EXTRACTORS", "VALID_PROFILES", "ProfileExtractor", "ProfilePaths",
-    "build_snapshot", "collect_existing_workshops", "extract_driver_protocols",
+    "build_snapshot", "collect_existing_workshops", "default_specs_dir", "extract_driver_protocols",
     "extract_dsl_surface", "extract_python_driver_protocols", "extract_python_dsl_surface",
-    "extract_python_specs", "extract_sources_map", "extract_specs", "find_swift_files",
+    "extract_python_specs", "extract_sources_map", "extract_spec_index", "extract_specs", "find_swift_files",
     "get_profile_extractor", "list_directory_files", "main", "parse_args", "resolve_config_path",
 ]
 

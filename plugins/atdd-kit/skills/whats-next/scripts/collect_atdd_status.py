@@ -167,21 +167,20 @@ def collect_spec_index(
     *,
     repo_config: Mapping[str, Any] | None = None,
 ) -> list[str]:
-    """Return a compact @Suite/@Test (or file) index for the repo's specs_dir."""
+    """Return a compact spec index across Swift, Python, .feature, or generic files."""
     config = repo_config if repo_config is not None else load_repo_config(repo_root)
+    profile = config.get("snapshot_profile") or "generic"
+    specs_default = snapshot_context.default_specs_dir(profile)
     specs_path, specs_rel = snapshot_context.resolve_config_path(
-        repo_root, config, "specs_dir", "Tests/Specs"
+        repo_root, config, "specs_dir", specs_default
     )
     lines = ["", f"=== SPEC INDEX ({specs_rel}/) ==="]
     if not specs_path.is_dir():
         lines.append(f"({specs_rel} directory not found)")
         return lines
-
-    profile = config.get("snapshot_profile") or "generic"
-    if profile == "swift-hexagonal" or bool(snapshot_context.find_swift_files(specs_path)):
-        lines.extend(snapshot_context.extract_specs(repo_root, specs_rel))
-    else:
-        lines.extend(snapshot_context.list_directory_files(repo_root, specs_rel))
+    lines.extend(
+        snapshot_context.extract_spec_index(repo_root, specs_rel, profile=profile)
+    )
     return lines
 
 
