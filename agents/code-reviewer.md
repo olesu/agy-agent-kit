@@ -20,22 +20,24 @@ state.
 
 1. Read the active repository's `GEMINI.md` (and `AGENTS.md` if present) for
    architecture layers, stack rules, and gate constraints.
-2. Treat any prompt-supplied diff and gate report as primary input (do not
-   re-run `git diff` or gate scripts unless omitted), reading full files only
-   when surrounding context is needed.
+2. Treat any caller-supplied pre-review bundle file path (or inline diff and
+   gate report) as primary input—do not re-run `git diff` or gate scripts
+   unless omitted—reading full files only when surrounding context is needed.
 3. Evaluate across four axes (applying repo rules and any caller-supplied
    workflow standards):
    - **Architecture & Boundaries:** Verify layer isolation, Separation of
      Concerns, Functional Core / Imperative Shell decomposition, thin
      presentation/edge layers, and any supplied gate report or protected-path
-     constraints.
+     constraints (Python/Swift Hexagonal import rules are enforced
+     deterministically by `static-guard`).
    - **Correctness, Concurrency & Security:** Check concurrency safety, wrapped
      boundary errors, safe protocol error handling, cancellation handling,
      minimal DTO decoding, auth request caching, and secret redaction.
-   - **Simplicity & YAGNI:** Flag duplicated logic, unnecessary abstractions,
-     overly complex functions, speculative code, and bundled concerns in
-     large/growing production or test-infrastructure files (fake servers,
-     harnesses, test doubles) rather than enforcing arbitrary line caps.
+   - **Simplicity & YAGNI:** Focus on judgment-based design concerns—unnecessary
+     abstractions, speculative code, leaky seams, and bundled responsibilities
+     in large/growing production or test-infrastructure files (complexity
+     ceilings and copy-paste clones are enforced deterministically by
+     `complexity-guard` and `static-guard`).
    - **Test Quality & Isolation:** Verify focused tests cover changed
      behavior with strong behavioral assertions, boundary/failure cases, and
      DRY helpers; for E2E and mocked-boundary tests, verify live-config

@@ -16,9 +16,17 @@ from guard_models import (
     StaticGuardPolicy,
     filter_new_findings,
 )
+from hexagonal_presets import (
+    SCANNABLE_IMPORT_SUFFIXES,
+    extract_swift_imports,
+    is_scannable_import_file,
+)
 
 
-_SKIP_DIR_NAMES = frozenset({"__pycache__", "node_modules", "build", "dist"})
+_EXTRACTORS = {
+    ".py": lambda src, rel: extract_python_imports(src, rel),
+    ".swift": lambda src, _rel: extract_swift_imports(src),
+}
 
 
 def _normalize_rel_path(raw: str) -> str:
@@ -141,8 +149,9 @@ def _scan_source(
     active_rules = _matching_rules(rel_path, rules)
     if not active_rules:
         return []
+    extractor = _EXTRACTORS[PurePosixPath(rel_path).suffix.lower()]
     findings: list[Finding] = []
-    for line_no, target in extract_python_imports(source, rel_path):
+    for line_no, target in extractor(source, rel_path):
         for rule in active_rules:
             hit = _check_rule_against_import(rule, line_no, target)
             if hit is not None:
@@ -156,10 +165,10 @@ def check_import_boundaries(
     baseline_source: str | None,
     policy: StaticGuardPolicy,
 ) -> tuple[Finding, ...]:
-    """Check one Python file for newly introduced import-boundary violations."""
+    """Check one Python or Swift file for newly introduced import-boundary violations."""
     if not policy.import_boundary_guard or not policy.import_boundaries:
         return ()
-    if PurePosixPath(rel_path).suffix.lower() != ".py":
+    if PurePosixPath(rel_path).suffix.lower() not in SCANNABLE_IMPORT_SUFFIXES:
         return ()
     current = _scan_source(rel_path, current_source, policy.import_boundaries)
     if baseline_source is None:
@@ -168,17 +177,10 @@ def check_import_boundaries(
     return filter_new_findings(current, baseline)
 
 
-def _is_scannable_python_file(path: Path, repo_root: Path) -> bool:
-    if not path.is_file():
-        return False
-    parts = path.relative_to(repo_root).parts
-    return not any(part.startswith(".") or part in _SKIP_DIR_NAMES for part in parts)
-
-
 def scan_repo_import_boundaries(
     repo_root: Path, policy: StaticGuardPolicy
 ) -> list[FileReport]:
-    """Scan all visible Python files in repo_root against import-boundary rules."""
+    """Scan all visible Python and Swift files in repo_root against import-boundary rules."""
     if (
         not policy.enabled
         or not policy.import_boundary_guard
@@ -187,8 +189,8 @@ def scan_repo_import_boundaries(
         return []
     resolved_root = repo_root.resolve()
     reports: list[FileReport] = []
-    for path in sorted(resolved_root.rglob("*.py")):
-        if not _is_scannable_python_file(path, resolved_root):
+    for path in sorted(resolved_root.rglob("*")):
+        if not is_scannable_import_file(path, resolved_root):
             continue
         try:
             source = path.read_text(encoding="utf-8")
@@ -204,5 +206,6 @@ def scan_repo_import_boundaries(
 __all__ = [
     "check_import_boundaries",
     "extract_python_imports",
+    "extract_swift_imports",
     "scan_repo_import_boundaries",
 ]

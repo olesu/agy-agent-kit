@@ -8,6 +8,8 @@ from dataclasses import dataclass
 import re
 from typing import Any
 
+from hexagonal_presets import default_import_boundary_specs
+
 
 _HUNK_HEADER_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 DEFAULT_RUFF_SELECT = "F,B,BLE,S110,S112,E722"
@@ -193,7 +195,7 @@ def _parse_import_boundaries(
     if raw_rules is None:
         raw_rules = raw_guard.get("import_boundaries")
     if raw_rules is None:
-        return ()
+        return tuple(map(lambda spec: ImportBoundaryRule(spec[0], spec[1], spec[2], (), spec[3]), default_import_boundary_specs(repo_config)))
     if not isinstance(raw_rules, list):
         raise ValueError("import_boundaries must be a JSON array")
     return tuple(_parse_boundary_rule(item, idx) for idx, item in enumerate(raw_rules))

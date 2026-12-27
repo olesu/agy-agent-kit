@@ -7,6 +7,7 @@ from fnmatch import fnmatch
 from pathlib import PurePosixPath
 import re
 
+from atdd_integrity_checks import check_atdd_integrity
 from guard_models import Finding, StaticGuardPolicy, parse_added_line_numbers
 
 
@@ -209,13 +210,15 @@ def check_test_integrity(
     diff_text: str | None,
     policy: StaticGuardPolicy,
 ) -> tuple[Finding, ...]:
-    """Check added lines in Python and Swift test files for integrity violations."""
-    if not policy.test_integrity_guard or not is_test_path(rel_path):
+    """Check added lines in test, spec, DSL, and driver files for integrity violations."""
+    if not policy.test_integrity_guard:
         return ()
     added = parse_added_line_numbers(diff_text) if diff_text is not None else None
-    suffix = PurePosixPath(rel_path).suffix.lower()
-    if suffix == ".py":
-        return _check_python_tests(current_source, added)
-    if suffix == ".swift":
-        return _check_swift_tests(current_source, added)
-    return ()
+    findings = list(check_atdd_integrity(rel_path, current_source, added))
+    if is_test_path(rel_path):
+        suffix = PurePosixPath(rel_path).suffix.lower()
+        if suffix == ".py":
+            findings.extend(_check_python_tests(current_source, added))
+        elif suffix == ".swift":
+            findings.extend(_check_swift_tests(current_source, added))
+    return tuple(findings)
