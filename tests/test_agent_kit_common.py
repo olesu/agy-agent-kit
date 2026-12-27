@@ -206,6 +206,67 @@ class AgentKitCommonTests(unittest.TestCase):
             self.assertEqual(missing_code, 0)
             self.assertEqual(missing_output, "")
 
+    def test_run_markdownlint_forwards_optional_config_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "note.md"
+            cfg = root / "base.markdownlint.json"
+            target.write_text("# Note\n", encoding="utf-8")
+            cfg.write_text("{}", encoding="utf-8")
+
+            fake_bin = root / "markdownlint-cli2"
+            fake_bin.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+            fake_bin.chmod(0o755)
+
+            with mock.patch.object(
+                common, "resolve_markdownlint_binary", return_value=str(fake_bin)
+            ):
+                code, output = common.run_markdownlint(target, config_path=cfg)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(output.splitlines(), [str(target), "--config", str(cfg)])
+
+    def test_run_external_markdownlint_precedence_drive_repo_and_fallback(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            drive = root / "drive"
+            repo = root / "repo"
+            drive.mkdir()
+            repo.mkdir()
+            doc = drive / "workshop.md"
+            doc.write_text("# Workshop\n", encoding="utf-8")
+            captured: list[tuple[Path, Path | None, dict[str, object] | None]] = []
+
+            def fake_run(
+                path: Path, *, config_path: Path | None = None
+            ) -> tuple[int, str]:
+                loaded = (
+                    json.loads(config_path.read_text(encoding="utf-8"))
+                    if config_path is not None
+                    else None
+                )
+                captured.append((path, config_path, loaded))
+                return 0, ""
+
+            with mock.patch.object(common, "run_markdownlint", side_effect=fake_run):
+                common.run_external_markdownlint(doc, repo)
+                repo_cfg = repo / ".markdownlint.json"
+                repo_cfg.write_text('{"MD013": false}', encoding="utf-8")
+                common.run_external_markdownlint(doc, repo)
+                (drive / ".markdownlint.json").write_text("{}", encoding="utf-8")
+                common.run_external_markdownlint(doc, repo)
+
+            self.assertEqual(captured[0][0], doc)
+            self.assertIsNotNone(captured[0][1])
+            self.assertEqual(
+                captured[0][2],
+                {"MD013": {"line_length": 80, "tables": False, "code_blocks": False}},
+            )
+            self.assertEqual(captured[1][1], repo_cfg)
+            self.assertIsNone(captured[2][1])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,9 +23,9 @@ for _parent in _SCRIPT_DIR.parents:
         break
 
 from agent_kit_common import (
-    DRIVE_ATDD_GLOB, GitRunner, GlobFn, load_repo_config,
-    resolve_drive_folders, resolve_repo_root, run_git, run_markdownlint,
-    to_file_uri,
+    DRIVE_ATDD_GLOB, GitRunner, GlobFn, lint_external_markdown,
+    load_repo_config, resolve_drive_folders, resolve_repo_root, run_git,
+    run_markdownlint, to_file_uri,
 )
 
 
@@ -222,7 +222,7 @@ def save_workshop_doc(
         return None, [f"Failed to write {target}: {exc}"]
 
     if not skip_markdownlint:
-        lint_code, lint_output = lint_runner(target)
+        lint_code, lint_output = lint_external_markdown(target, repo_root, lint_runner)
         if lint_code != 0:
             msg = f"markdownlint-cli2 failed ({lint_code}) for {target}"
             if lint_output:

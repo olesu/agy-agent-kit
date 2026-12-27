@@ -9,6 +9,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+import agent_kit_common
 import save_workshop_doc
 
 
@@ -201,6 +202,65 @@ class SaveWorkshopDocTests(unittest.TestCase):
             )
             self.assertEqual(len(lint_errors), 1)
             self.assertIn("markdownlint-cli2 failed", lint_errors[0])
+
+    def test_save_workshop_doc_allows_long_gherkin_and_tables_without_drive_config(
+        self,
+    ) -> None:
+        self.assertIsNotNone(agent_kit_common.resolve_markdownlint_binary())
+        doc = (
+            "# Three Amigos Workshop Conclusions: Long Gherkin\n\n"
+            "## 1. Slice Sequence\n\n"
+            "1. `[Vertical]` Verify pinned plugin revisions.\n\n"
+            "## 2. Existing Specs & Coverage Baseline\n\n"
+            "- `tests/specs/plugins.feature`\n\n"
+            "## 3. Finalized Business Rules & Decisions\n\n"
+            "- Match commits cleanly.\n\n"
+            "## 4. Specification Checklist & Concrete Examples\n\n"
+            "```gherkin\n"
+            '  Given a tracked plugin "my-plugin" pinned in "tools/plugins.conf" at revision "v1" with extra text\n'
+            "```\n\n"
+            "| Given | When | Then |\n"
+            "| --- | --- | --- |\n"
+            "| A very long given column exceeding eighty characters in total width across the row | When | Then |\n\n"
+            "## 5. Architectural Placement Summary\n\n"
+            "- `src/domain/`: `plugins.py`\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            drive = root / "ATDD"
+            repo.mkdir()
+            drive.mkdir()
+            target, errors = save_workshop_doc.save_workshop_doc(
+                slug="long-gherkin",
+                content=doc,
+                repo_root=repo,
+                drive_dir=drive,
+            )
+            self.assertEqual(errors, [])
+            assert target is not None
+            self.assertTrue(target.is_file())
+
+    def test_save_workshop_doc_still_rejects_long_prose_without_drive_config(
+        self,
+    ) -> None:
+        self.assertIsNotNone(agent_kit_common.resolve_markdownlint_binary())
+        long_prose = " ".join(["word"] * 22)
+        doc = SAMPLE_WORKSHOP_GENERIC + f"\n{long_prose}\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            drive = root / "ATDD"
+            repo.mkdir()
+            drive.mkdir()
+            _, errors = save_workshop_doc.save_workshop_doc(
+                slug="long-prose",
+                content=doc,
+                repo_root=repo,
+                drive_dir=drive,
+            )
+            self.assertEqual(len(errors), 1)
+            self.assertIn("MD013", errors[0])
 
 
 if __name__ == "__main__":

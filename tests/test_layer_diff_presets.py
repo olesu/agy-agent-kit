@@ -33,10 +33,13 @@ class PythonHexagonalPresetTests(unittest.TestCase):
         cfg = _python_config()
         self.assertEqual(cfg.layers["specs"], ("tests/specs/**",))
         self.assertEqual(cfg.layers["dsl"], ("tests/dsl/**",))
-        self.assertEqual(cfg.layers["driver"], ("tests/driver/**",))
+        self.assertEqual(cfg.layers["driver"], ("tests/driver/**", "tests/conftest.py"))
         self.assertEqual(cfg.layers["steps"], ("tests/steps/**",))
         self.assertEqual(cfg.layers["test_doubles"], ("tests/doubles/**",))
-        self.assertEqual(cfg.layers["unit_tests"], ("tests/unit/**",))
+        self.assertEqual(
+            cfg.layers["unit_tests"],
+            ("tests/unit/**", "tests/test_*.py", "tests/__init__.py"),
+        )
         self.assertEqual(
             cfg.layers["adapter_tests"],
             ("tests/adapters/**", "tests/integration/**"),
@@ -179,11 +182,58 @@ class PythonHexagonalPresetTests(unittest.TestCase):
             e2e_dir="custom/e2e",
         )
         self.assertEqual(cfg.layers["dsl"], ("packages/app/tests/dsl/**",))
-        self.assertEqual(cfg.layers["driver"], ("packages/app/tests/driver/**",))
-        self.assertEqual(cfg.layers["unit_tests"], ("packages/app/tests/unit/**",))
+        self.assertEqual(
+            cfg.layers["driver"],
+            ("packages/app/tests/driver/**", "packages/app/tests/conftest.py"),
+        )
+        self.assertEqual(
+            cfg.layers["unit_tests"],
+            (
+                "packages/app/tests/unit/**",
+                "packages/app/tests/test_*.py",
+                "packages/app/tests/__init__.py",
+            ),
+        )
         self.assertEqual(cfg.layers["steps"], ("custom/steps/**",))
         self.assertEqual(cfg.layers["test_doubles"], ("custom/doubles/**",))
         self.assertEqual(cfg.layers["e2e"], ("custom/e2e/**",))
+
+    def test_python_conftest_is_mapped_to_driver_layer(self) -> None:
+        cfg = _python_config()
+        for allowed_mode in ("vertical", "tidy"):
+            res = _evaluate(["tests/conftest.py"], mode=allowed_mode, cfg=cfg)
+            self.assertTrue(res.passed, msg=res.violations)
+            self.assertEqual(res.decisions[0].layer, "driver")
+        for blocked_mode in ("adapter", "e2e"):
+            res = _evaluate(["tests/conftest.py"], mode=blocked_mode, cfg=cfg)
+            self.assertFalse(res.passed, msg=blocked_mode)
+            self.assertIn("OUT-OF-MODE:", res.violations[0])
+
+    def test_python_flat_unit_tests_and_init_map_without_hijacking_subdirs(
+        self,
+    ) -> None:
+        cfg = _python_config()
+        for allowed_mode in ("vertical", "adapter", "tidy"):
+            res = _evaluate(
+                ["tests/test_sync.py", "tests/__init__.py"],
+                mode=allowed_mode,
+                cfg=cfg,
+            )
+            self.assertTrue(res.passed, msg=res.violations)
+            self.assertEqual(
+                {d.layer for d in res.decisions},
+                {"unit_tests"},
+            )
+        e2e_bad = _evaluate(["tests/test_sync.py"], mode="e2e", cfg=cfg)
+        self.assertFalse(e2e_bad.passed)
+        adapter_res = _evaluate(
+            ["tests/adapters/test_git.py"], mode="adapter", cfg=cfg
+        )
+        self.assertTrue(adapter_res.passed, msg=adapter_res.violations)
+        self.assertEqual(adapter_res.decisions[0].layer, "adapter_tests")
+        spec_res = _evaluate(["tests/specs/test_sync.py"], mode="tidy", cfg=cfg)
+        self.assertFalse(spec_res.passed)
+        self.assertIn("PROTECTED:", spec_res.violations[0])
 
 
 class OptionalLayersAndOverridesTests(unittest.TestCase):
@@ -223,7 +273,13 @@ class OptionalLayersAndOverridesTests(unittest.TestCase):
 
 class ProtectedPathsTests(unittest.TestCase):
     def test_default_protected_paths_include_python_config_files(self) -> None:
-        targets = ["Makefile", "pyrightconfig.json", "ruff.toml", ".pylintrc"]
+        targets = [
+            "Makefile",
+            "pyproject.toml",
+            "pyrightconfig.json",
+            "ruff.toml",
+            ".pylintrc",
+        ]
         for profile in ("swift-hexagonal", "python-hexagonal"):
             cfg = check_layer_diff.resolve_gate_config({"snapshot_profile": profile})
             blocked = _evaluate(targets, mode="tidy", cfg=cfg)

@@ -19,6 +19,7 @@ DEFAULT_PROTECTED_EXTRA = (
     ".markdownlint.json",
     ".markdownlint-cli2.*",
     "Makefile",
+    "pyproject.toml",
     "pyrightconfig.json",
     "ruff.toml",
     ".pylintrc",
@@ -164,7 +165,7 @@ def _python_default_layers(
     layers: dict[str, tuple[str, ...]] = {
         "specs": (f"{specs_dir}/**",),
         "dsl": (f"{dsl_dir}/**",),
-        "driver": (f"{driver_dir}/**",),
+        "driver": (f"{driver_dir}/**", f"{tests_root}/conftest.py"),
         "steps": (f"{steps_dir}/**",),
         "test_doubles": (f"{doubles_dir}/**",),
         **_python_source_layers(sources_dir),
@@ -172,7 +173,11 @@ def _python_default_layers(
             f"{tests_root}/adapters/**",
             f"{tests_root}/integration/**",
         ),
-        "unit_tests": (f"{tests_root}/unit/**",),
+        "unit_tests": (
+            f"{tests_root}/unit/**",
+            f"{tests_root}/test_*.py",
+            f"{tests_root}/__init__.py",
+        ),
         "e2e": e2e_globs,
     }
     return layers, specs_dir

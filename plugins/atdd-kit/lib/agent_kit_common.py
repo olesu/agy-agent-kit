@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 from urllib.parse import quote
 
@@ -21,6 +22,21 @@ DRIVE_ATDD_GLOB = os.path.expanduser(
 )
 REPO_CONFIG_RELPATH = Path(".agents/project.json")
 DEFAULT_TODO_FILE = "todo.md"
+_MARKDOWNLINT_CONFIG_NAMES = (
+    ".markdownlint-cli2.jsonc",
+    ".markdownlint-cli2.yaml",
+    ".markdownlint-cli2.cjs",
+    ".markdownlint-cli2.mjs",
+    ".markdownlint.jsonc",
+    ".markdownlint.json",
+    ".markdownlint.yaml",
+    ".markdownlint.yml",
+    ".markdownlint.cjs",
+    ".markdownlint.mjs",
+)
+_EXTERNAL_MD_DEFAULT_CONFIG = {
+    "MD013": {"line_length": 80, "tables": False, "code_blocks": False}
+}
 
 GitRunner = Callable[[list[str], Path], tuple[int, str, str]]
 GlobFn = Callable[[str], list[str]]
@@ -213,13 +229,24 @@ def resolve_markdownlint_binary(
     return None
 
 
-def run_markdownlint(path: Path) -> tuple[int, str]:
+def _find_markdownlint_config(directory: Path) -> Path | None:
+    for name in _MARKDOWNLINT_CONFIG_NAMES:
+        candidate = directory / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def run_markdownlint(path: Path, *, config_path: Path | None = None) -> tuple[int, str]:
     """Run markdownlint-cli2 on path if installed; return (exit_code, output)."""
     binary = resolve_markdownlint_binary()
     if not binary:
         return 0, ""
+    cmd = [binary, str(path)]
+    if config_path is not None:
+        cmd.extend(["--config", str(config_path)])
     proc = subprocess.run(
-        [binary, str(path)],
+        cmd,
         cwd=path.parent,
         text=True,
         capture_output=True,
@@ -227,3 +254,25 @@ def run_markdownlint(path: Path) -> tuple[int, str]:
     )
     combined = "\n".join(p for p in (proc.stdout.strip(), proc.stderr.strip()) if p)
     return proc.returncode, combined
+
+
+def run_external_markdownlint(path: Path, repo_root: Path) -> tuple[int, str]:
+    """Lint an external markdown doc using Drive config, repo config, or MD013 defaults."""
+    if _find_markdownlint_config(path.parent) is not None:
+        return run_markdownlint(path)
+    repo_cfg = _find_markdownlint_config(repo_root)
+    if repo_cfg is not None:
+        return run_markdownlint(path, config_path=repo_cfg)
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg_file = Path(tmp) / ".markdownlint.json"
+        cfg_file.write_text(json.dumps(_EXTERNAL_MD_DEFAULT_CONFIG), encoding="utf-8")
+        return run_markdownlint(path, config_path=cfg_file)
+
+
+def lint_external_markdown(
+    path: Path, repo_root: Path, lint_runner: Any = None
+) -> tuple[int, str]:
+    """Run a custom lint_runner or fall back to run_external_markdownlint."""
+    if lint_runner is not None and lint_runner is not run_markdownlint:
+        return lint_runner(path)
+    return run_external_markdownlint(path, repo_root)
