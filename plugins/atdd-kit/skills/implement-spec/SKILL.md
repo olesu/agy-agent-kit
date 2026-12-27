@@ -131,6 +131,21 @@ integration, and E2E) created or modified during ATDD execution:
   or structural target (`[Tidy]`) without modifying existing specs.
 - Extract the exact compiler/type error, failed assertion, or structural goal.
 
+**Red-Spec Handoff (Protected Specs):** When introducing new acceptance
+scenarios from a finalized Three Amigos workshop, use one of two explicit paths:
+
+- **Path A — Pre-committed Red Spec (default):** Author and commit (or freeze)
+  the failing spec before running `implement-spec`, so
+  `check_layer_diff --mode vertical` passes with zero `allow_protected`
+  overrides.
+- **Path B — User-Approved Single-Commit Red -> Green:** When the user
+  explicitly asks to author new scenario(s) and implement them in one
+  reviewable commit, write the spec first, run the targeted test to confirm it
+  fails for the right reason (Red) before editing production code, never weaken
+  or edit existing scenarios or newly approved assertions once implementation
+  starts, and pass `allow_protected` with the **exact approved spec file path**
+  (never a blanket glob like `tests/specs/**` when a single file suffices).
+
 ### Step 1.5: Pre-Edit Scope Check & Escalation Ladder
 
 Before the first file edit, emit this mandatory 3-line check:
@@ -174,9 +189,10 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
     unit tests -> `feat(...)` wiring + green acceptance spec). Keep the
     not-yet-passing acceptance spec unstaged during intermediate commits, stage
     explicit file paths only, run `check_layer_diff` with `staged_only: true`
-    to verify staged boundaries, confirm each intermediate commit passes type
-    checks and targeted unit/existing tests, and run Step 3 on the final green
-    wiring commit before presenting the commit log for review.
+    (CLI: `--staged` or `--staged-only`) to verify staged boundaries, confirm
+    each intermediate commit passes type checks and targeted unit/existing
+    tests, and run Step 3 on the final green wiring commit before presenting
+    the commit log for review.
 - **`[Adapter Integration]` Entry Check:** Confirm a user-authored or
   user-approved failing mocked-boundary integration test exists before editing
   adapter production code; if missing, draft the test and pause for user
@@ -213,11 +229,13 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
      `adapter`, `e2e`, or `tidy`) or `verify --mode <mode>`. CLI fallback:
 
      ```sh
-     python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py --mode <mode>
+     python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py --repo <path> --mode <mode> [--staged|--staged-only] [--allow-protected <exact-path>]
      ```
 
-   - Pass `allow_protected` **only** for protected paths the user explicitly
-     approved editing. Halt if verification or `check_layer_diff` fails.
+   - Pass `allow_protected` (CLI: `--allow-protected <exact-path>`) **only**
+     for exact protected file path(s) the user explicitly approved editing —
+     never broad globs when specific files suffice. Halt if verification or
+     `check_layer_diff` fails.
 4. **Parallel Review Gate (Supply Diff + Report):**
    - Capture `git diff` (plus any untracked changed file contents) once—for
      large mechanical test sweeps, inline production and driver diffs plus

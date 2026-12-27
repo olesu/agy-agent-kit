@@ -29,7 +29,7 @@ from agent_kit_common import (  # noqa: E402
     load_repo_config,
     run_git,
 )
-from layer_diff_config import (
+from layer_diff_config import (  # noqa: E402
     DEFAULT_MODES,
     DEFAULT_PROTECTED_EXTRA,
     MODE_ALIASES,
@@ -438,8 +438,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Optional git base ref/commit for diff comparison.",
     )
     parser.add_argument(
-        "--staged",
-        action="store_true",
+        "--staged", "--staged-only", dest="staged", action="store_true",
         help="Check staged index changes only.",
     )
     parser.add_argument(

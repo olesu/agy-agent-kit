@@ -171,3 +171,9 @@ acceptance specs directly:
   regexes, raw hashes, or config syntax unless they are the domain rule itself.
 - Concrete scenario table (Given / When / Then) and target spec file(s)
 - Hexagonal architectural placement across the repository's layers
+
+Do not embed ad-hoc `protected_paths` workaround notes inside persisted
+workshop docs; the workshop defines the target spec file(s) and scenarios, and
+the user chooses whether to author and commit the failing spec first (Path A)
+or explicitly approve authoring that exact spec path during `implement-spec`
+(Path B).

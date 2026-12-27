@@ -10,6 +10,9 @@ rules, verification commands, and external ATDD docs.
 - Enforce the deterministic Layer-Diff Gate (`check_layer_diff` or
   `verify --mode <mode>`) before review to block out-of-mode
   edits and unapproved protected-path changes.
+- Keep acceptance specs protected by default: either commit new failing specs
+  before implementing, or pass `--allow-protected <exact-spec-path>` only for
+  user-approved spec additions after proving Red first.
 
 ## Minimal Implementation (Strict ATDD / YAGNI)
 
