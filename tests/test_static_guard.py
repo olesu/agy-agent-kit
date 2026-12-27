@@ -14,17 +14,16 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
+import guard_models as models
+import python_lint_guard as py_guard
+import shell_guard
+import static_guard_hook as hook
+import swiftlint_guard as sw_guard
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_ROOT = REPO_ROOT / "plugins" / "static-guard"
 SCRIPTS_DIR = PLUGIN_ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import guard_models as models  # noqa: E402
-import python_lint_guard as py_guard  # noqa: E402
-import shell_guard  # noqa: E402
-import static_guard_hook as hook  # noqa: E402
-import swiftlint_guard as sw_guard  # noqa: E402
 
 
 def _finding(guard: str = "shell", line: int = 1, code: str = "SC2086", msg: str = "quote") -> models.Finding:

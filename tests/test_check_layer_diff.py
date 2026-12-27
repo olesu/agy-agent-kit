@@ -7,26 +7,11 @@ import io
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-LIB_DIR = REPO_ROOT / "lib"
-SCRIPTS_DIR = (
-    REPO_ROOT
-    / "plugins"
-    / "atdd-kit"
-    / "skills"
-    / "implement-spec"
-    / "scripts"
-)
-sys.path.insert(0, str(LIB_DIR))
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-from agent_kit_common import resolve_git_binary  # noqa: E402
-import check_layer_diff  # noqa: E402
+from agent_kit_common import resolve_git_binary
+import check_layer_diff
 
 
 class CheckLayerDiffTests(unittest.TestCase):

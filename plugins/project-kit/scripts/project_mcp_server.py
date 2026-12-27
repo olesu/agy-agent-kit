@@ -19,13 +19,13 @@ for _rel_path in (
     if _rel_path.is_dir() and str(_rel_path) not in sys.path:
         sys.path.insert(0, str(_rel_path))
 
-from agent_kit_common import (  # noqa: E402
+from agent_kit_common import (
     GitRunner,
     run_git,
     run_markdownlint,
     to_file_uri,
 )
-import todo_store  # noqa: E402
+import todo_store
 
 
 SERVER_INFO = {"name": "project-kit", "version": "0.1.0"}

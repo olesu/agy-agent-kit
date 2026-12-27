@@ -17,6 +17,7 @@ import unittest
 
 
 REPO_ROOT = Path(__file__).resolve().parent
+DEFAULT_GEMINI_DIR = Path.home() / ".gemini"
 MARKER_FILENAME = ".agent-kit-managed"
 MANIFEST_FILENAME = ".agent-kit-manifest.json"
 IGNORED_NAMES = {"__pycache__", ".DS_Store"}
@@ -29,9 +30,7 @@ class PluginCli(Protocol):
 
     def list_installed(self) -> set[str] | None: ...
 
-    def install(
-        self, source: Path, name: str, *, already_installed: bool
-    ) -> tuple[int, str]: ...
+    def install(self, source: Path, name: str, *, already_installed: bool) -> tuple[int, str]: ...
 
     def uninstall(self, name: str) -> tuple[int, str]: ...
 
@@ -96,7 +95,7 @@ class AgyPluginCli:
 
 def _default_plugin_cli(gemini_dir: Path) -> PluginCli | None:
     try:
-        is_default_home = gemini_dir.resolve() == (Path.home() / ".gemini").resolve()
+        is_default_home = gemini_dir.resolve() == DEFAULT_GEMINI_DIR.resolve()
     except OSError:
         return None
     if is_default_home:
@@ -377,7 +376,7 @@ def _make_agy_installed_lookup(plugin_cli: PluginCli | None):
 
 def check_status(
     repo_root: Path = REPO_ROOT,
-    gemini_dir: Path = Path.home() / ".gemini",
+    gemini_dir: Path = DEFAULT_GEMINI_DIR,
     *,
     plugin_cli: Any = _UNSET,
 ) -> tuple[bool, list[str], list[str]]:
@@ -555,7 +554,7 @@ def _install_plugin_via_cli(
 
 def install_targets(
     repo_root: Path = REPO_ROOT,
-    gemini_dir: Path = Path.home() / ".gemini",
+    gemini_dir: Path = DEFAULT_GEMINI_DIR,
     *,
     mode: str = "copy",
     dry_run: bool = False,
@@ -732,7 +731,7 @@ def install_targets(
 
 def uninstall_targets(
     repo_root: Path = REPO_ROOT,
-    gemini_dir: Path = Path.home() / ".gemini",
+    gemini_dir: Path = DEFAULT_GEMINI_DIR,
     *,
     dry_run: bool = False,
     plugin_cli: Any = _UNSET,

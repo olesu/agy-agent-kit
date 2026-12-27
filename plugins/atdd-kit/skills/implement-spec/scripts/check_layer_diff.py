@@ -12,24 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-sys.dont_write_bytecode = True
-
-_SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
-for _parent in _SCRIPT_DIR.parents:
-    _lib_dir = _parent / "lib"
-    if (_lib_dir / "agent_kit_common.py").is_file():
-        if str(_lib_dir) not in sys.path:
-            sys.path.insert(0, str(_lib_dir))
-        break
-
-from agent_kit_common import (  # noqa: E402
-    GitRunner,
-    load_repo_config,
-    run_git,
-)
-from layer_diff_config import (  # noqa: E402
+from layer_diff_config import (
     DEFAULT_MODES,
     DEFAULT_PROTECTED_EXTRA,
     MODE_ALIASES,
@@ -41,6 +24,22 @@ from layer_diff_config import (  # noqa: E402
     normalize_mode,
     normalize_rel_path,
     resolve_gate_config,
+)
+
+sys.dont_write_bytecode = True
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+for _parent in _SCRIPT_DIR.parents:
+    _lib_dir = _parent / "lib"
+    if (_lib_dir / "agent_kit_common.py").is_file():
+        if str(_lib_dir) not in sys.path:
+            sys.path.insert(0, str(_lib_dir))
+        break
+
+from agent_kit_common import (
+    GitRunner,
+    load_repo_config,
+    run_git,
 )
 
 

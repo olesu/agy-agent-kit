@@ -22,14 +22,9 @@ for _parent in _SCRIPT_DIR.parents:
             sys.path.insert(0, str(_lib_dir))
         break
 
-from agent_kit_common import (  # noqa: E402
-    DRIVE_ATDD_GLOB,
-    GitRunner,
-    GlobFn,
-    load_repo_config,
-    resolve_drive_folders,
-    run_git,
-    run_markdownlint,
+from agent_kit_common import (
+    DRIVE_ATDD_GLOB, GitRunner, GlobFn, load_repo_config,
+    resolve_drive_folders, resolve_repo_root, run_git, run_markdownlint,
     to_file_uri,
 )
 
@@ -125,7 +120,7 @@ def resolve_target_path(
     *,
     drive_glob: str = DRIVE_ATDD_GLOB,
     drive_dir: Path | None = None,
-    repo_root: Path = Path.cwd(),
+    repo_root: Path | None = None,
     repo_config: Mapping[str, Any] | None = None,
     overwrite: bool = False,
     git_runner: GitRunner = run_git,
@@ -133,10 +128,11 @@ def resolve_target_path(
     glob_fn: GlobFn = _glob.glob,
 ) -> Path:
     """Resolve and guard the external ATDD target file path."""
+    resolved_root = resolve_repo_root(repo_root)
     folders = resolve_drive_folders(
         drive_glob,
         drive_dir=drive_dir,
-        repo_root=repo_root,
+        repo_root=resolved_root,
         repo_config=repo_config,
         git_runner=git_runner,
         env=env,
@@ -150,7 +146,7 @@ def resolve_target_path(
 
     target = folders[0] / filename
     resolved_target = target.resolve()
-    resolved_repo = repo_root.resolve()
+    resolved_repo = resolved_root.resolve()
     if resolved_target.is_relative_to(resolved_repo):
         raise ValueError(
             f"Refusing to write workshop doc inside repository: {resolved_target}"

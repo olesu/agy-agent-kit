@@ -5,25 +5,10 @@ from __future__ import annotations
 import contextlib
 import io
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-LIB_DIR = REPO_ROOT / "lib"
-SCRIPTS_DIR = (
-    REPO_ROOT
-    / "plugins"
-    / "atdd-kit"
-    / "skills"
-    / "implement-spec"
-    / "scripts"
-)
-sys.path.insert(0, str(LIB_DIR))
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import check_layer_diff  # noqa: E402
+import check_layer_diff
 
 
 class CheckLayerDiffCliTests(unittest.TestCase):

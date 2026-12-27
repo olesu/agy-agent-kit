@@ -3,29 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 from complexity_models import (
-    ComplexityPolicy,
-    FileEvaluation,
-    FileMetrics,
-    FunctionMetric,
-    Language,
-    SuppressionHit,
-    Thresholds,
-    TypeMetric,
-    Violation,
-    is_test_path,
+    ComplexityPolicy, FileEvaluation, FileMetrics, FunctionMetric, Language,
+    SuppressionHit, Thresholds, TypeMetric, Violation, is_test_path,
 )
 
 
 class _NamedMetric(Protocol):
-    name: str
+    @property
+    def name(self) -> str: ...
 
 
-def _index_by_name[T: _NamedMetric](items: Sequence[T]) -> dict[tuple[str, int], T]:
+_T = TypeVar("_T", bound=_NamedMetric)
+
+
+def _index_by_name(items: Sequence[_T]) -> dict[tuple[str, int], _T]:
     counts: dict[str, int] = {}
-    indexed: dict[tuple[str, int], T] = {}
+    indexed: dict[tuple[str, int], _T] = {}
     for item in items:
         idx = counts.get(item.name, 0)
         counts[item.name] = idx + 1

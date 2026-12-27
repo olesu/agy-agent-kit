@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest import mock
 
+import agent_kit_common as common
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "lib"))
-
-import agent_kit_common as common  # noqa: E402
 
 
 class AgentKitCommonTests(unittest.TestCase):

@@ -25,17 +25,12 @@ _THREE_AMIGOS_SCRIPTS = _SCRIPT_DIR.parents[1] / "three-amigos" / "scripts"
 if _THREE_AMIGOS_SCRIPTS.is_dir() and str(_THREE_AMIGOS_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_THREE_AMIGOS_SCRIPTS))
 
-from agent_kit_common import (  # noqa: E402
-    DRIVE_ATDD_GLOB,
-    GitRunner,
-    GlobFn,
-    load_repo_config,
-    resolve_drive_folders,
-    resolve_todo_filename,
-    run_git,
+from agent_kit_common import (
+    DRIVE_ATDD_GLOB, GitRunner, GlobFn, load_repo_config,
+    resolve_drive_folders, resolve_repo_root, resolve_todo_filename, run_git,
     to_file_uri,
 )
-import snapshot_context  # noqa: E402
+import snapshot_context
 
 
 WORKSHOP_STATUS_DONE_RE = re.compile(
@@ -80,7 +75,7 @@ def collect_drive_docs(
     drive_glob: str = DRIVE_ATDD_GLOB,
     *,
     drive_dir: Path | None = None,
-    repo_root: Path = Path.cwd(),
+    repo_root: Path | None = None,
     repo_config: Mapping[str, Any] | None = None,
     git_runner: GitRunner = run_git,
     env: Mapping[str, str] | None = None,
@@ -90,11 +85,12 @@ def collect_drive_docs(
     """Collect active markdown files and summarize completed/archived docs."""
     errors: list[str] = []
     lines: list[str] = []
+    resolved_root = resolve_repo_root(repo_root)
 
     config = repo_config
     if config is None:
         try:
-            config = load_repo_config(repo_root)
+            config = load_repo_config(resolved_root)
         except ValueError as exc:
             errors.append(str(exc))
             return lines, errors
@@ -108,7 +104,7 @@ def collect_drive_docs(
     folders = resolve_drive_folders(
         drive_glob,
         drive_dir=drive_dir,
-        repo_root=repo_root,
+        repo_root=resolved_root,
         repo_config=config,
         git_runner=git_runner,
         env=env,

@@ -18,7 +18,7 @@ _LIB_DIR = PLUGIN_ROOT / "lib"
 if _LIB_DIR.is_dir() and str(_LIB_DIR) not in sys.path:
     sys.path.insert(0, str(_LIB_DIR))
 
-from agent_kit_common import resolve_markdownlint_binary  # noqa: E402
+from agent_kit_common import resolve_markdownlint_binary
 
 
 MARKDOWN_SUFFIXES = (".md", ".markdown")

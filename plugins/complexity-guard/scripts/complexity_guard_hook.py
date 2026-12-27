@@ -12,23 +12,21 @@ from typing import Any, TextIO
 
 sys.dont_write_bytecode = True
 
-_SCRIPTS_DIR = Path(__file__).resolve().parent
-PLUGIN_ROOT = _SCRIPTS_DIR.parent
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 _LIB_DIR = PLUGIN_ROOT / "lib"
-for _path in (str(_SCRIPTS_DIR), str(_LIB_DIR)):
-    if Path(_path).is_dir() and _path not in sys.path:
-        sys.path.insert(0, _path)
+if _LIB_DIR.is_dir() and str(_LIB_DIR) not in sys.path:
+    sys.path.insert(0, str(_LIB_DIR))
 
-from agent_kit_common import load_repo_config, resolve_git_binary  # noqa: E402
-from cli_runner import run_cli  # noqa: E402
-from complexity_evaluator import evaluate_file_complexity, format_evaluation  # noqa: E402
-from complexity_models import (  # noqa: E402
+from agent_kit_common import load_repo_config, resolve_git_binary
+from cli_runner import run_cli
+from complexity_evaluator import evaluate_file_complexity, format_evaluation
+from complexity_models import (
     FileEvaluation,
     Language,
     is_test_path,
     load_policy,
 )
-from hook_state import (  # noqa: E402
+from hook_state import (
     STATE_FILENAME,
     conversation_failing_map,
     extract_edited_path,
@@ -39,10 +37,10 @@ from hook_state import (  # noqa: E402
     sync_remaining_state,
     update_failing,
 )
-from python_complexity import analyze_python_source  # noqa: E402
-from ruff_runner import run_ruff_complexity  # noqa: E402
-from suppression_check import find_added_suppressions  # noqa: E402
-from swift_complexity import analyze_swift_source  # noqa: E402
+from python_complexity import analyze_python_source
+from ruff_runner import run_ruff_complexity
+from suppression_check import find_added_suppressions
+from swift_complexity import analyze_swift_source
 
 
 SUPPORTED_SUFFIXES = {".py": "python", ".swift": "swift"}

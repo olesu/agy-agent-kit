@@ -6,24 +6,11 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = (
-    REPO_ROOT
-    / "plugins"
-    / "atdd-kit"
-    / "skills"
-    / "three-amigos"
-    / "scripts"
-)
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import snapshot_context  # noqa: E402
-import snapshot_swift_source  # noqa: E402
+import snapshot_context
+import snapshot_swift_source
 
 
 class SnapshotContextTests(unittest.TestCase):

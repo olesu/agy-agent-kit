@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = REPO_ROOT / "plugins" / "static-guard" / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import config_tamper_guard as cfg_guard  # noqa: E402
-import guard_models as models  # noqa: E402
-import integrity_guard  # noqa: E402
-import secret_guard  # noqa: E402
-import static_guard_hook as hook  # noqa: E402
+import config_tamper_guard as cfg_guard
+import guard_models as models
+import integrity_guard
+import secret_guard
+import static_guard_hook as hook
 
 
 def _codes(findings: tuple[models.Finding, ...]) -> list[str]:

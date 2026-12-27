@@ -3,19 +3,12 @@
 from __future__ import annotations
 
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = (
-    REPO_ROOT / "plugins" / "atdd-kit" / "skills" / "three-amigos" / "scripts"
-)
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import snapshot_context  # noqa: E402
-import snapshot_python_extras  # noqa: E402
+import snapshot_context
+import snapshot_python_extras
 
 
 def _write_file(path: Path, content: str) -> None:

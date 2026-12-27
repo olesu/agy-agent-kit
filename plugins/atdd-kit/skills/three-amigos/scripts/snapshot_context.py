@@ -11,11 +11,24 @@ from pathlib import Path
 import sys
 from typing import Any
 
+from snapshot_python import (
+    extract_python_driver_protocols,
+    extract_python_dsl_surface,
+    extract_python_specs,
+)
+import snapshot_python_extras
+from snapshot_spec_index import extract_spec_index, is_visible_repo_file
+from snapshot_swift import (
+    extract_driver_protocols,
+    extract_dsl_surface,
+    extract_sources_map,
+    extract_specs,
+    find_swift_files,
+)
+
 sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
 for _parent in _SCRIPT_DIR.parents:
     _lib_dir = _parent / "lib"
     if (_lib_dir / "agent_kit_common.py").is_file():
@@ -23,28 +36,9 @@ for _parent in _SCRIPT_DIR.parents:
             sys.path.insert(0, str(_lib_dir))
         break
 
-from agent_kit_common import (  # noqa: E402
-    DRIVE_ATDD_GLOB,
-    GitRunner,
-    GlobFn,
-    load_repo_config,
-    resolve_drive_folders,
-    run_git,
-    to_file_uri,
-)
-from snapshot_python import (  # noqa: E402
-    extract_python_driver_protocols,
-    extract_python_dsl_surface,
-    extract_python_specs,
-)
-import snapshot_python_extras  # noqa: E402
-from snapshot_spec_index import extract_spec_index, is_visible_repo_file  # noqa: E402
-from snapshot_swift import (  # noqa: E402
-    extract_driver_protocols,
-    extract_dsl_surface,
-    extract_sources_map,
-    extract_specs,
-    find_swift_files,
+from agent_kit_common import (
+    DRIVE_ATDD_GLOB, GitRunner, GlobFn, load_repo_config,
+    resolve_drive_folders, run_git, to_file_uri,
 )
 
 LayerExtractor = Callable[[Path, str, Mapping[str, Any]], list[str]]

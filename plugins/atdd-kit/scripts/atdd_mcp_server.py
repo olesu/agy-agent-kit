@@ -21,7 +21,7 @@ for _rel_path in (
     if _rel_path.is_dir() and str(_rel_path) not in sys.path:
         sys.path.insert(0, str(_rel_path))
 
-from agent_kit_common import (  # noqa: E402
+from agent_kit_common import (
     DRIVE_ATDD_GLOB,
     GitRunner,
     load_repo_config,
@@ -29,10 +29,10 @@ from agent_kit_common import (  # noqa: E402
     run_markdownlint,
     to_file_uri,
 )
-import check_layer_diff  # noqa: E402
-import collect_atdd_status  # noqa: E402
-import save_workshop_doc  # noqa: E402
-import snapshot_context  # noqa: E402
+import check_layer_diff
+import collect_atdd_status
+import save_workshop_doc
+import snapshot_context
 
 
 SERVER_INFO = {"name": "atdd-kit", "version": "0.1.0"}

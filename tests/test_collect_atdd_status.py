@@ -6,23 +6,10 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = (
-    REPO_ROOT
-    / "plugins"
-    / "atdd-kit"
-    / "skills"
-    / "whats-next"
-    / "scripts"
-)
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import collect_atdd_status  # noqa: E402
+import collect_atdd_status
 
 
 class CollectAtddStatusTests(unittest.TestCase):

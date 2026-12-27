@@ -4,23 +4,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_ROOT = REPO_ROOT / "plugins" / "atdd-kit"
-SCRIPTS_DIR = PLUGIN_ROOT / "skills" / "three-amigos" / "scripts"
-MCP_SCRIPTS_DIR = PLUGIN_ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-sys.path.insert(0, str(MCP_SCRIPTS_DIR))
-
-import atdd_mcp_server  # noqa: E402
-import snapshot_context  # noqa: E402
-import snapshot_gherkin  # noqa: E402
-import snapshot_python  # noqa: E402
-import snapshot_python_source  # noqa: E402
+import atdd_mcp_server
+import snapshot_context
+import snapshot_gherkin
+import snapshot_python
+import snapshot_python_source
 
 
 def _write_file(path: Path, content: str) -> None:

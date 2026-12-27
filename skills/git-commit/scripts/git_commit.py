@@ -10,8 +10,6 @@ import sys
 sys.dont_write_bytecode = True
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
 for _parent in _SCRIPT_DIR.parents:
     _lib_dir = _parent / "lib"
     if (_lib_dir / "agent_kit_common.py").is_file():
@@ -19,12 +17,12 @@ for _parent in _SCRIPT_DIR.parents:
             sys.path.insert(0, str(_lib_dir))
         break
 
-from agent_kit_common import (  # noqa: E402
+from agent_kit_common import (
     GitRunner,
     resolve_git_binary,
     run_git,
 )
-from commit_guardrails import (  # noqa: E402
+from commit_guardrails import (
     CONVENTIONAL_COMMIT_RE,
     ComplexityChecker,
     check_commit_complexity,

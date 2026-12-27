@@ -21,9 +21,15 @@ def run_step(label: str, cmd: list[str], cwd: Path = REPO_ROOT) -> int:
     return proc.returncode
 
 
+def _resolve_tool(name: str, fallback: str) -> str:
+    return shutil.which(name) or fallback
+
+
 def main() -> int:
     """Run all repository verification checks."""
-    markdownlint_bin = shutil.which("markdownlint-cli2") or "/opt/homebrew/bin/markdownlint-cli2"
+    markdownlint_bin = _resolve_tool("markdownlint-cli2", "/opt/homebrew/bin/markdownlint-cli2")
+    ruff_bin = _resolve_tool("ruff", "/opt/homebrew/bin/ruff")
+    pyright_bin = _resolve_tool("pyright", "/opt/homebrew/bin/pyright")
     plugin_dirs = sorted(
         entry
         for entry in (REPO_ROOT / "plugins").iterdir()
@@ -31,8 +37,16 @@ def main() -> int:
     )
     steps = [
         (
+            "Ruff lint",
+            [ruff_bin, "check", "."],
+        ),
+        (
+            "Pyright type check",
+            [pyright_bin],
+        ),
+        (
             "Python unit tests",
-            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"],
         ),
         (
             "Complexity guard (changed files)",

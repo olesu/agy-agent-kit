@@ -13,13 +13,11 @@ import sys
 import tempfile
 import unittest
 
+import markdown_lint_hook
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_ROOT = REPO_ROOT / "plugins" / "markdown-lint"
-HOOK_SCRIPTS_DIR = PLUGIN_ROOT / "scripts"
-sys.path.insert(0, str(HOOK_SCRIPTS_DIR))
-
-import markdown_lint_hook  # noqa: E402
 
 
 class MarkdownLintHookTests(unittest.TestCase):
@@ -410,8 +408,8 @@ class MarkdownLintHookTests(unittest.TestCase):
                 )
             )
             self.assertIn("overwriteResult", fail_resp)
-            self.assertIn("BAD.md", fail_resp["overwriteResult"])
-            self.assertIn("MD013/line-length", fail_resp["overwriteResult"])
+            self.assertIn("BAD.md", str(fail_resp["overwriteResult"]))
+            self.assertIn("MD013/line-length", str(fail_resp["overwriteResult"]))
 
             stop_resp = run_hook(
                 {
@@ -423,7 +421,7 @@ class MarkdownLintHookTests(unittest.TestCase):
                 }
             )
             self.assertEqual(stop_resp.get("decision"), "continue")
-            self.assertIn("BAD.md", stop_resp.get("reason", ""))
+            self.assertIn("BAD.md", str(stop_resp.get("reason", "")))
 
             self.assertEqual(list(isolated_plugin.rglob("__pycache__")), [])
 

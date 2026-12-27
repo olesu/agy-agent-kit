@@ -12,17 +12,15 @@ from typing import Any, TextIO
 
 sys.dont_write_bytecode = True
 
-_SCRIPTS_DIR = Path(__file__).resolve().parent
-PLUGIN_ROOT = _SCRIPTS_DIR.parent
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 _LIB_DIR = PLUGIN_ROOT / "lib"
-for _path in (str(_SCRIPTS_DIR), str(_LIB_DIR)):
-    if Path(_path).is_dir() and _path not in sys.path:
-        sys.path.insert(0, _path)
+if _LIB_DIR.is_dir() and str(_LIB_DIR) not in sys.path:
+    sys.path.insert(0, str(_LIB_DIR))
 
-from agent_kit_common import load_repo_config  # noqa: E402
-from guard_dispatch import BINARY_SUFFIXES, check_file, is_guardable_file  # noqa: E402
-from guard_models import FileReport, format_report, load_policy  # noqa: E402
-from guard_state import (  # noqa: E402
+from agent_kit_common import load_repo_config
+from guard_dispatch import BINARY_SUFFIXES, check_file, is_guardable_file
+from guard_models import FileReport, format_report, load_policy
+from guard_state import (
     STATE_FILENAME,
     collect_changed_files,
     conversation_failing_map,
@@ -34,7 +32,7 @@ from guard_state import (  # noqa: E402
     sync_remaining_state,
     update_failing,
 )
-from import_boundary_guard import scan_repo_import_boundaries  # noqa: E402
+from import_boundary_guard import scan_repo_import_boundaries
 
 
 CheckFileFn = Callable[[Path, Path], FileReport | None]

@@ -6,17 +6,12 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "skills" / "git-commit" / "scripts"))
-
-import commit_guardrails  # noqa: E402
-import git_commit  # noqa: E402
+import commit_guardrails
+import git_commit
 
 
 class GitCommitTests(unittest.TestCase):

@@ -2,17 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-import sys
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = REPO_ROOT / "plugins" / "static-guard" / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import clone_guard  # noqa: E402
-import guard_models as models  # noqa: E402
+import clone_guard
+import guard_models as models
 
 
 def _block(prefix: str, count: int) -> str:

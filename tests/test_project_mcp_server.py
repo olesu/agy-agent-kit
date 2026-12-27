@@ -12,13 +12,11 @@ import sys
 import tempfile
 import unittest
 
+import project_mcp_server
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_ROOT = REPO_ROOT / "plugins" / "project-kit"
-MCP_SCRIPTS_DIR = PLUGIN_ROOT / "scripts"
-sys.path.insert(0, str(MCP_SCRIPTS_DIR))
-
-import project_mcp_server  # noqa: E402
 
 
 class ProjectMcpServerTests(unittest.TestCase):

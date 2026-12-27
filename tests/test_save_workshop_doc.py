@@ -6,23 +6,10 @@ import contextlib
 import io
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = (
-    REPO_ROOT
-    / "plugins"
-    / "atdd-kit"
-    / "skills"
-    / "three-amigos"
-    / "scripts"
-)
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import save_workshop_doc  # noqa: E402
+import save_workshop_doc
 
 
 SAMPLE_WORKSHOP_GENERIC = """# Three Amigos Workshop Conclusions: Refresh Credit

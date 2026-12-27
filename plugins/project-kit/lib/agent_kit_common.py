@@ -170,11 +170,16 @@ def _docs_dir_pattern(
     return drive_glob
 
 
+def resolve_repo_root(repo_root: Path | None) -> Path:
+    """Return repo_root when provided, otherwise the current working directory."""
+    return repo_root if repo_root is not None else Path.cwd()
+
+
 def resolve_drive_folders(
     drive_glob: str | None = DRIVE_ATDD_GLOB,
     *,
     drive_dir: Path | None = None,
-    repo_root: Path = Path.cwd(),
+    repo_root: Path | None = None,
     repo_config: Mapping[str, Any] | None = None,
     git_runner: GitRunner = run_git,
     env: Mapping[str, str] | None = None,
@@ -187,11 +192,12 @@ def resolve_drive_folders(
     env_dir = env_map.get("PROJECT_DOCS_DIR", "").strip()
     if env_dir:
         return _existing_dir(Path(env_dir).expanduser())
-    pattern = _docs_dir_pattern(repo_root, repo_config, drive_glob)
+    resolved_root = resolve_repo_root(repo_root)
+    pattern = _docs_dir_pattern(resolved_root, repo_config, drive_glob)
     if pattern is None:
         return []
     return _resolve_glob_or_email(
-        pattern, repo_root=repo_root, git_runner=git_runner, glob_fn=glob_fn
+        pattern, repo_root=resolved_root, git_runner=git_runner, glob_fn=glob_fn
     )
 
 

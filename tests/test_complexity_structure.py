@@ -4,20 +4,14 @@ from __future__ import annotations
 
 import io
 from pathlib import Path
-import sys
 import unittest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS_DIR = REPO_ROOT / "plugins" / "complexity-guard" / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import cli_runner  # noqa: E402
-import complexity_evaluator as evaluator  # noqa: E402
-import complexity_models as models  # noqa: E402
-import python_complexity as py_cc  # noqa: E402
-import swift_complexity as sw_cc  # noqa: E402
-import swift_structure as sw_struct  # noqa: E402
+import cli_runner
+import complexity_evaluator as evaluator
+import complexity_models as models
+import python_complexity as py_cc
+import swift_complexity as sw_cc
+import swift_structure as sw_struct
 
 
 def _type_map(metrics: models.FileMetrics | None) -> dict[str, models.TypeMetric]:

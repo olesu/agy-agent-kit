@@ -1,0 +1,22 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "BLE", "S110", "S112", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+# Standalone executable plugin/skill entrypoints must add <plugin>/lib to
+# sys.path before importing agent_kit_common (and MCP servers catch Exception
+# at the top-level stdio JSON-RPC loop to return -32603 instead of crashing).
+"plugins/atdd-kit/scripts/atdd_mcp_server.py" = ["E402", "BLE001"]
+"plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py" = ["E402"]
+"plugins/atdd-kit/skills/three-amigos/scripts/save_workshop_doc.py" = ["E402"]
+"plugins/atdd-kit/skills/three-amigos/scripts/snapshot_context.py" = ["E402"]
+"plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py" = ["E402"]
+"plugins/complexity-guard/scripts/complexity_guard_hook.py" = ["E402"]
+"plugins/markdown-lint/scripts/markdown_lint_hook.py" = ["E402"]
+"plugins/project-kit/scripts/project_mcp_server.py" = ["E402", "BLE001"]
+"plugins/project-kit/skills/todo/scripts/todo_store.py" = ["E402"]
+"plugins/static-guard/scripts/static_guard_hook.py" = ["E402"]
+"skills/git-commit/scripts/git_commit.py" = ["E402"]

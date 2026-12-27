@@ -14,18 +14,17 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
+import complexity_guard_hook as hook
+import complexity_models as models
+import python_complexity as py_cc
+import ruff_runner
+import suppression_check as supp
+import swift_complexity as sw_cc
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_ROOT = REPO_ROOT / "plugins" / "complexity-guard"
 SCRIPTS_DIR = PLUGIN_ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-import complexity_guard_hook as hook  # noqa: E402
-import complexity_models as models  # noqa: E402
-import python_complexity as py_cc  # noqa: E402
-import ruff_runner  # noqa: E402
-import suppression_check as supp  # noqa: E402
-import swift_complexity as sw_cc  # noqa: E402
 
 
 def _fn_map(metrics: models.FileMetrics | None) -> dict[str, models.FunctionMetric]:

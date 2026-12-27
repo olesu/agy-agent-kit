@@ -21,7 +21,7 @@ for _parent in _SCRIPT_DIR.parents:
             sys.path.insert(0, str(_lib_dir))
         break
 
-from agent_kit_common import (  # noqa: E402
+from agent_kit_common import (
     GitRunner,
     GlobFn,
     load_repo_config,
