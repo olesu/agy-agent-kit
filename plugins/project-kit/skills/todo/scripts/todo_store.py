@@ -27,6 +27,7 @@ for _parent in _SCRIPT_DIR.parents:
 from agent_kit_common import (
     GitRunner,
     GlobFn,
+    lint_external_markdown,
     load_repo_config,
     resolve_drive_folders,
     resolve_todo_filename,
@@ -147,7 +148,7 @@ def save_todo(
         return None, [f"Failed to write {target}: {exc}"]
 
     if not skip_markdownlint:
-        lint_code, lint_output = lint_runner(target)
+        lint_code, lint_output = lint_external_markdown(target, repo_root, lint_runner)
         if lint_code != 0:
             msg = f"markdownlint-cli2 failed ({lint_code}) for {target}"
             if lint_output:

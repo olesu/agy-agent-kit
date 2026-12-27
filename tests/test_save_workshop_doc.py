@@ -262,6 +262,56 @@ class SaveWorkshopDocTests(unittest.TestCase):
             self.assertEqual(len(errors), 1)
             self.assertIn("MD013", errors[0])
 
+    def test_save_workshop_doc_autofixes_trivial_markdown_issues(self) -> None:
+        self.assertIsNotNone(agent_kit_common.resolve_markdownlint_binary())
+        messy_doc = "\n".join(
+            [
+                "# Three Amigos Workshop Conclusions: Autofix Demo",
+                "",
+                "## 1. Slice Sequence   ",
+                "",
+                "",
+                "1. `[Vertical]` Reload dashboard credit balance.",
+                "",
+                "## 2. Existing Specs & Coverage Baseline",
+                "",
+                "- `tests/specs/available_credit`",
+                "",
+                "## 3. Finalized Business Rules & Decisions",
+                "",
+                "- Refresh reloads balance.",
+                "",
+                "## 4. Specification Checklist & Concrete Examples",
+                "",
+                "| Given | When | Then |",
+                "| --- | --- | --- |",
+                "| authenticated | opensDashboard | shows credit |",
+                "",
+                "## 5. Architectural Placement Summary",
+                "",
+                "- `core/`: `DashboardService`   ",
+                "",
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            drive = root / "ATDD"
+            repo.mkdir()
+            drive.mkdir()
+            target, errors = save_workshop_doc.save_workshop_doc(
+                slug="autofix-demo",
+                content=messy_doc,
+                repo_root=repo,
+                drive_dir=drive,
+            )
+            self.assertEqual(errors, [])
+            assert target is not None
+            saved = target.read_text(encoding="utf-8")
+            self.assertNotIn("Sequence   ", saved)
+            self.assertNotIn("`DashboardService`   ", saved)
+            self.assertNotIn("\n\n\n", saved)
+
 
 if __name__ == "__main__":
     unittest.main()

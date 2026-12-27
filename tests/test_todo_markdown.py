@@ -154,6 +154,25 @@ class TodoStoreCliAtomicTests(unittest.TestCase):
                 "# TODO\n\n(No open TODOs)\n",
             )
 
+    def test_save_todo_autofixes_trivial_markdown_issues(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            docs = root / "docs"
+            (repo / ".agents").mkdir(parents=True)
+            docs.mkdir()
+            (repo / ".agents" / "project.json").write_text(
+                json.dumps({"docs_dir": str(docs)}), encoding="utf-8"
+            )
+            target, errors = todo_store.save_todo(
+                content="# TODO   \n\n\n- [ ] **Item**   \n",
+                repo_root=repo,
+            )
+            self.assertEqual(errors, [])
+            assert target is not None
+            saved = target.read_text(encoding="utf-8")
+            self.assertEqual(saved, "# TODO\n\n- [ ] **Item**\n")
+
 
 if __name__ == "__main__":
     unittest.main()

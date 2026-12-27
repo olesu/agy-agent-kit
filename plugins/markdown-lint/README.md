@@ -12,10 +12,14 @@ Markdown file edit in workspaces that define a markdownlint configuration.
 - **`PostToolUse` hook**: Runs check-only `markdownlint-cli2` from the matching
   workspace root after file-editing tool calls. Clean edits pass silently;
   violations report exact diagnostics via `overwriteResult` and track the file
-  in `artifactDirectoryPath/scratch/`.
+  in `artifactDirectoryPath/scratch/`. Set `"markdown_lint": {"autofix": true}`
+  in `.agents/project.json` to opt into running `markdownlint-cli2 --fix` on
+  failing files after the initial check fails (clean files are never modified,
+  and unfixable violations are still reported).
 - **`Stop` backstop**: Before a turn finishes (`NO_TOOL_CALL`, guarded by
-  `continuationActive`), re-lints any tracked failing files and requests
-  continuation if violations remain.
+  `continuationActive`), re-lints any tracked failing files (strictly
+  check-only, never runs `--fix`) and requests continuation if violations
+  remain.
 
 ## Installation & Dogfooding
 

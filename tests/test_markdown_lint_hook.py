@@ -165,8 +165,8 @@ class MarkdownLintHookTests(unittest.TestCase):
                 lint_fn=failing_lint,
             )
             self.assertIn("overwriteResult", res_fail)
-            self.assertIn("README.md", res_fail["overwriteResult"])
-            self.assertIn("MD013/line-length", res_fail["overwriteResult"])
+            self.assertIn("README.md", str(res_fail["overwriteResult"]))
+            self.assertIn("MD013/line-length", str(res_fail["overwriteResult"]))
             self.assertEqual(seen, [(root_md.resolve(), workspace.resolve())])
 
             state_file = artifact_dir / "scratch" / markdown_lint_hook.STATE_FILENAME
@@ -280,8 +280,8 @@ class MarkdownLintHookTests(unittest.TestCase):
                 lint_fn=lambda _p, _w: (1, "BAD.md:1 MD013 line length"),
             )
             self.assertEqual(stop_cont["decision"], "continue")
-            self.assertIn("BAD.md", stop_cont["reason"])
-            self.assertIn("MD013", stop_cont["reason"])
+            self.assertIn("BAD.md", str(stop_cont["reason"]))
+            self.assertIn("MD013", str(stop_cont["reason"]))
 
             # Fixed externally -> Stop returns {} and clears state
             stop_clear = markdown_lint_hook.handle_hook_event(

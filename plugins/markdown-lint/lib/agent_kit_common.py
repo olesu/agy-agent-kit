@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 
@@ -40,6 +40,7 @@ _EXTERNAL_MD_DEFAULT_CONFIG = {
 
 GitRunner = Callable[[list[str], Path], tuple[int, str, str]]
 GlobFn = Callable[[str], list[str]]
+LintRunner = Callable[[Path], tuple[int, str]]
 
 
 def bootstrap_lib_path(script_file: str) -> Path:
@@ -88,7 +89,7 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
         return {}
     try:
         raw = config_path.read_text(encoding="utf-8")
-        data = json.loads(raw)
+        data: object = json.loads(raw)
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Invalid repo config at {config_path}: {exc}") from exc
 
@@ -96,11 +97,11 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
         raise ValueError(
             f"Repo config at {config_path} must be a JSON object, got {type(data).__name__}"
         )
-    return data
+    return cast(dict[str, Any], data)
 
 
 def _extract_todo_candidate(
-    repo_config: Mapping[str, Any] | None,
+    repo_config: Mapping[str, object] | None,
     override: str | None,
     default: str,
 ) -> str:
@@ -128,7 +129,7 @@ def _is_valid_todo_filename(candidate: str) -> bool:
 
 
 def resolve_todo_filename(
-    repo_config: Mapping[str, Any] | None = None,
+    repo_config: Mapping[str, object] | None = None,
     *,
     override: str | None = None,
     default: str = DEFAULT_TODO_FILE,
@@ -176,7 +177,7 @@ def _resolve_glob_or_email(
 
 def _docs_dir_pattern(
     repo_root: Path,
-    repo_config: Mapping[str, Any] | None,
+    repo_config: Mapping[str, object] | None,
     drive_glob: str | None,
 ) -> str | None:
     config = repo_config if repo_config is not None else load_repo_config(repo_root)
@@ -196,7 +197,7 @@ def resolve_drive_folders(
     *,
     drive_dir: Path | None = None,
     repo_root: Path | None = None,
-    repo_config: Mapping[str, Any] | None = None,
+    repo_config: Mapping[str, object] | None = None,
     git_runner: GitRunner = run_git,
     env: Mapping[str, str] | None = None,
     glob_fn: GlobFn = glob.glob,
@@ -237,7 +238,9 @@ def _find_markdownlint_config(directory: Path) -> Path | None:
     return None
 
 
-def run_markdownlint(path: Path, *, config_path: Path | None = None) -> tuple[int, str]:
+def run_markdownlint(
+    path: Path, *, config_path: Path | None = None, fix: bool = False
+) -> tuple[int, str]:
     """Run markdownlint-cli2 on path if installed; return (exit_code, output)."""
     binary = resolve_markdownlint_binary()
     if not binary:
@@ -245,6 +248,8 @@ def run_markdownlint(path: Path, *, config_path: Path | None = None) -> tuple[in
     cmd = [binary, str(path)]
     if config_path is not None:
         cmd.extend(["--config", str(config_path)])
+    if fix:
+        cmd.append("--fix")
     proc = subprocess.run(
         cmd,
         cwd=path.parent,
@@ -252,25 +257,27 @@ def run_markdownlint(path: Path, *, config_path: Path | None = None) -> tuple[in
         capture_output=True,
         check=False,
     )
-    combined = "\n".join(p for p in (proc.stdout.strip(), proc.stderr.strip()) if p)
+    combined = "\n".join(filter(None, (proc.stdout.strip(), proc.stderr.strip())))
     return proc.returncode, combined
 
 
-def run_external_markdownlint(path: Path, repo_root: Path) -> tuple[int, str]:
+def run_external_markdownlint(
+    path: Path, repo_root: Path, *, fix: bool = True
+) -> tuple[int, str]:
     """Lint an external markdown doc using Drive config, repo config, or MD013 defaults."""
     if _find_markdownlint_config(path.parent) is not None:
-        return run_markdownlint(path)
+        return run_markdownlint(path, fix=fix)
     repo_cfg = _find_markdownlint_config(repo_root)
     if repo_cfg is not None:
-        return run_markdownlint(path, config_path=repo_cfg)
+        return run_markdownlint(path, config_path=repo_cfg, fix=fix)
     with tempfile.TemporaryDirectory() as tmp:
         cfg_file = Path(tmp) / ".markdownlint.json"
-        cfg_file.write_text(json.dumps(_EXTERNAL_MD_DEFAULT_CONFIG), encoding="utf-8")
-        return run_markdownlint(path, config_path=cfg_file)
+        _ = cfg_file.write_text(json.dumps(_EXTERNAL_MD_DEFAULT_CONFIG), encoding="utf-8")
+        return run_markdownlint(path, config_path=cfg_file, fix=fix)
 
 
 def lint_external_markdown(
-    path: Path, repo_root: Path, lint_runner: Any = None
+    path: Path, repo_root: Path, lint_runner: LintRunner | None = None
 ) -> tuple[int, str]:
     """Run a custom lint_runner or fall back to run_external_markdownlint."""
     if lint_runner is not None and lint_runner is not run_markdownlint:

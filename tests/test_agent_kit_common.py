@@ -226,6 +226,24 @@ class AgentKitCommonTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(output.splitlines(), [str(target), "--config", str(cfg)])
 
+    def test_run_markdownlint_appends_fix_flag_when_enabled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "note.md"
+            target.write_text("# Note\n", encoding="utf-8")
+
+            fake_bin = root / "markdownlint-cli2"
+            fake_bin.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+            fake_bin.chmod(0o755)
+
+            with mock.patch.object(
+                common, "resolve_markdownlint_binary", return_value=str(fake_bin)
+            ):
+                code, output = common.run_markdownlint(target, fix=True)
+
+            self.assertEqual(code, 0)
+            self.assertEqual(output.splitlines(), [str(target), "--fix"])
+
     def test_run_external_markdownlint_precedence_drive_repo_and_fallback(
         self,
     ) -> None:
@@ -237,17 +255,17 @@ class AgentKitCommonTests(unittest.TestCase):
             repo.mkdir()
             doc = drive / "workshop.md"
             doc.write_text("# Workshop\n", encoding="utf-8")
-            captured: list[tuple[Path, Path | None, dict[str, object] | None]] = []
+            captured: list[tuple[Path, Path | None, dict[str, object] | None, bool]] = []
 
             def fake_run(
-                path: Path, *, config_path: Path | None = None
+                path: Path, *, config_path: Path | None = None, fix: bool = False
             ) -> tuple[int, str]:
                 loaded = (
                     json.loads(config_path.read_text(encoding="utf-8"))
                     if config_path is not None
                     else None
                 )
-                captured.append((path, config_path, loaded))
+                captured.append((path, config_path, loaded, fix))
                 return 0, ""
 
             with mock.patch.object(common, "run_markdownlint", side_effect=fake_run):
@@ -264,8 +282,11 @@ class AgentKitCommonTests(unittest.TestCase):
                 captured[0][2],
                 {"MD013": {"line_length": 80, "tables": False, "code_blocks": False}},
             )
+            self.assertTrue(captured[0][3])
             self.assertEqual(captured[1][1], repo_cfg)
+            self.assertTrue(captured[1][3])
             self.assertIsNone(captured[2][1])
+            self.assertTrue(captured[2][3])
 
 
 if __name__ == "__main__":
