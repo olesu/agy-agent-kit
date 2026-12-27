@@ -38,6 +38,14 @@ from the active repository's `GEMINI.md` or `AGENTS.md`).
    code, **ugly** code, or a **contrast** of both, and honor any requested
    directory, module, language, or diff scope.
 3. **Discover Honestly:**
+   - Run the read-only candidate ranker first (reuses `complexity-guard`,
+     `clone_guard`, and git churn) to shortlist top hotspot and cleanest
+     modules before reading source files:
+
+     ```sh
+     python3 -B ~/.gemini/config/skills/code-critique/scripts/rank_candidates.py --repo <repo-root> --mode <ugly|beautiful|both>
+     ```
+
    - Inspect real source files (and tests when relevant). Skip generated files,
      lockfiles, build artifacts, and vendored dependencies.
    - On large repositories, delegate broad read-only scanning to the `research`
