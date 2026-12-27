@@ -23,7 +23,7 @@ for _parent in _SCRIPT_DIR.parents:
             sys.path.insert(0, str(_lib_dir))
         break
 
-from agent_kit_common import (
+from agent_kit_common import (  # noqa: E402
     DRIVE_ATDD_GLOB,
     GitRunner,
     GlobFn,
@@ -32,14 +32,14 @@ from agent_kit_common import (
     run_git,
     to_file_uri,
 )
-from snapshot_python import (
+from snapshot_python import (  # noqa: E402
     extract_python_driver_protocols,
     extract_python_dsl_surface,
     extract_python_specs,
 )
-import snapshot_python_source
-from snapshot_spec_index import extract_spec_index, is_visible_repo_file
-from snapshot_swift import (
+import snapshot_python_extras  # noqa: E402
+from snapshot_spec_index import extract_spec_index, is_visible_repo_file  # noqa: E402
+from snapshot_swift import (  # noqa: E402
     extract_driver_protocols,
     extract_dsl_surface,
     extract_sources_map,
@@ -74,6 +74,7 @@ class ProfileExtractor:
     extract_dsl: LayerExtractor
     extract_drivers: LayerExtractor
     extract_sources: LayerExtractor
+    extract_extras: Callable[[Path, Mapping[str, Any]], list[str]] = lambda _r, _c: []
 
 
 _SWIFT_DEFAULT_PATHS = ProfilePaths("Tests/Specs", "Tests/Dsl", "Tests/Driver", "Sources")
@@ -113,18 +114,12 @@ def _specs_for_profile(profile_name: str) -> LayerExtractor:
     )
 
 
-def _extract_python_sources(repo_root: Path, sources_rel: str, config: Mapping[str, Any]) -> list[str]:
-    layers = snapshot_python_source.resolve_source_layers(config)
-    return snapshot_python_source.extract_python_sources_map(repo_root, sources_rel, source_layers=layers)
-
-
 _LIST_LAYER = _adapt_layer(list_directory_files)
 
 PROFILE_EXTRACTORS: dict[str, ProfileExtractor] = {
     "generic": ProfileExtractor(
         "generic", _SWIFT_DEFAULT_PATHS, "Specs", "DSL", "Drivers", "Sources",
-        _specs_for_profile("generic"),
-        _LIST_LAYER, _LIST_LAYER, _LIST_LAYER,
+        _specs_for_profile("generic"), _LIST_LAYER, _LIST_LAYER, _LIST_LAYER,
     ),
     "swift-hexagonal": ProfileExtractor(
         "swift-hexagonal", _SWIFT_DEFAULT_PATHS,
@@ -135,8 +130,10 @@ PROFILE_EXTRACTORS: dict[str, ProfileExtractor] = {
     "python-hexagonal": ProfileExtractor(
         "python-hexagonal", _PYTHON_DEFAULT_PATHS,
         "Existing Specs", "Existing DSL Surface", "Driver Protocols", "Hexagonal Source Map",
-        _specs_for_profile("python-hexagonal"),
-        _adapt_layer(extract_python_dsl_surface), _adapt_layer(extract_python_driver_protocols), _extract_python_sources,
+        _specs_for_profile("python-hexagonal"), _adapt_layer(extract_python_dsl_surface),
+        _adapt_layer(extract_python_driver_protocols),
+        snapshot_python_extras.extract_python_sources_for_config,
+        extract_extras=snapshot_python_extras.extract_python_extra_sections,
     ),
 }
 
@@ -253,6 +250,7 @@ def build_snapshot(
         "",
         f"## {extractor.driver_heading} (`{driver_rel}/`)",
         *extractor.extract_drivers(repo_root, driver_rel, config),
+        *extractor.extract_extras(repo_root, config),
         "",
         f"## {extractor.sources_heading} (`{sources_rel}/`)",
         *extractor.extract_sources(repo_root, sources_rel, config),
