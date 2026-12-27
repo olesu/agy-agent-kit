@@ -82,6 +82,8 @@ Present the synthesized workshop output in this structure:
 ```markdown
 ## Workshop Summary: <Feature / Change Name>
 
+Status: open
+
 ### 1. Slice Sequence
 <1-2 sentences defining v1 in-scope and explicitly out-of-scope.>
 <Illustrative tags below; use whichever work-item modes the slices need.>
@@ -145,12 +147,27 @@ and prints a URL-encoded `file://` URI.
 Include enough concrete detail for a fresh, empty context to write the
 acceptance specs directly:
 
+- **Metadata & checklist lifecycle:** Start persisted docs with `Status: open`
+  beneath the title and include unchecked `- [ ]` items for finalized rules and
+  scenarios. Flip to `Status: done` (or check off items) once all slices land so
+  `collect_atdd_status` / `whats-next` summarizes finished workshops
+  automatically.
 - Finalized **Slice Sequence** (every tagged slice in order, including any
   `[Tidy]` prep steps and the mocked/stubbed boundary contract for each
   boundary slice)
+- **Specification-level placement only:** Describe Hexagonal layers,
+  types/ports, and observable contracts — do **not** write line-by-line control
+  flow or implementation pseudo-code inside workshop docs.
 - Existing specs and DSL surface to reuse or keep untouched (exact file paths
   and method names)
 - Finalized business rules, exact user-facing copy, and explicit out-of-scope /
   deferred items
+- **Acceptance vs. unit-test boundary:** Cover core domain behaviors and key
+  user-visible failure/warning outcomes in acceptance specs (`.feature` / spec
+  files); reserve parser, schema, and combinatorial edge cases for focused unit
+  tests.
+- **Declarative spec language:** Keep acceptance scenarios in pure domain
+  vocabulary — avoid leaking internal task/step IDs, raw enum literals,
+  regexes, raw hashes, or config syntax unless they are the domain rule itself.
 - Concrete scenario table (Given / When / Then) and target spec file(s)
 - Hexagonal architectural placement across the repository's layers

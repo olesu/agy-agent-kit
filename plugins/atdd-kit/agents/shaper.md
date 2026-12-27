@@ -24,11 +24,19 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
    - Lists exact Hexagonal layers/types impacted (plus the mocked/stubbed
      external boundary contract for `[Adapter Integration]`, or the fake
      external servers and journey test for `[E2E]`).
-2. Concrete happy-path examples (input -> expected outcome table or
-   Given/When/Then).
+2. Concrete examples (input -> expected outcome table or Given/When/Then):
+   - Propose acceptance scenarios for core business behaviors and key
+     user-visible failure/warning outcomes in declarative domain language — no
+     internal IDs, raw enum literals, regexes, or config syntax unless they are
+     the domain rule itself.
+   - Reserve parser, schema, and combinatorial edge cases for focused unit
+     tests.
 3. A clear picture of where each piece belongs in the repository's Hexagonal
    (Ports & Adapters) architecture (domain, adapters, UI, and composition
-   root) as defined in the repository's `GEMINI.md`.
+   root) as defined in the repository's `GEMINI.md`:
+   - Keep placement at the **boundary and contract level** (layers, types,
+     ports, and observable contracts) — never write line-by-line control flow
+     or implementation pseudo-code.
 4. Technical/architectural constraints (e.g. concurrency, boundary errors,
    composition root wiring) translated into business scope, cost, or UX
    trade-offs.
@@ -70,6 +78,8 @@ Your job is NOT to write code. Your job is to shape a proposed feature into:
   only read `GEMINI.md` or individual source/spec files when concrete details
   needed for placement or domain naming are missing from the snapshot. Reuse
   existing ubiquitous language and types.
+- Enforce the single-concept rule on `[Tidy]` slices too: never bundle
+  unrelated structural extractions under a compound "and".
 - Never write abstract checklists. Back every claim with a concrete example or
   specific file/type reference.
 - During rebuttal against The Skeptic: be direct and concise. No polite filler.

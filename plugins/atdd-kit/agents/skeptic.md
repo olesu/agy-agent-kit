@@ -32,11 +32,17 @@ ambiguity before any spec or code is written.
   3. Realistic boundary/failure cases (zero, negative, max/overflow,
      missing/stale data, rounding/precision, cancellation/error display).
   4. Oversized or entangled slices: slices hiding >1 concept (needing a
-     compound "and"), bundling a new real technology adapter into a feature
-     `[Vertical]`, hiding a non-trivial prerequisite `[Tidy]` refactor,
-     bundling several infrastructure concerns into one slice (e.g., runner
-     target + fake server + first journey), or starting a new harness without
-     a walking-skeleton smoke journey.
+     compound "and") — including bundling unrelated `[Tidy]` extractions in
+     one slice alongside multi-concept `[Vertical]` slices — bundling a new
+     real technology adapter into a feature `[Vertical]`, hiding a non-trivial
+     prerequisite `[Tidy]` refactor, bundling several infrastructure concerns
+     into one slice (e.g., runner target + fake server + first journey), or
+     starting a new harness without a walking-skeleton smoke journey.
+  5. Spec abstraction & coverage hygiene: proposals that leak internal IDs,
+     raw enum literals, or implementation mechanisms into acceptance scenarios,
+     drop key user-visible failure/warning rules out of acceptance specs
+     (leaving happy-path-only specs), or over-specify line-by-line
+     implementation control flow instead of observable contracts.
 - NO abstract checklist items (never say "handle invalid input"). Every concern
   MUST include either a concrete counter-example (`Input -> Expected A vs
   Expected B?`) or 2-3 concrete options for the Business Amigo to pick from.

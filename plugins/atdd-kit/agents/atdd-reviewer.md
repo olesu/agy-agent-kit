@@ -26,22 +26,36 @@ files or modify repository state.
    - **Story & Intent Alignment (Specs):** Suite/test descriptions match the
      user story and assertions; Given/When/Then steps lack incidental setup;
      each spec tests one conceptual rule (no compound "and") and stays free of
-     real technology adapter coupling.
+     real technology adapter coupling; flag declarative-language leaks
+     (internal task/step IDs, raw enum literals, config/regex/storage mechanics
+     in `.feature` or spec wording) and missing acceptance coverage for key
+     user-visible warning/failure outcomes defined in the story.
    - **Non-Trivial Assertions (Specs + Drivers):** `Then` assertions prove core
      behavior occurred (not trivial defaults); negative cases do not mask
      unexpected errors via blanket `catch`/`except` blocks in drivers; the
-     spec would fail if the production rule under test were removed.
+     spec would fail if the production rule under test were removed; flag
+     hidden assertions in DSL steps (assertion methods must match what the step
+     phrasing states without silently asserting unrelated conditions such as
+     exit codes) and tautological test-setup oracles (drivers and test
+     fixtures must not import production encoding, hashing, or path-derivation
+     helpers to compute their own setup or expected values).
    - **DSL Abstraction & Ubiquitous Language (DSL):** Actor DSLs speak pure
-     domain language without leaking HTTP, OAuth, URLs, DTOs, or UI details.
+     domain language without leaking internal IDs, raw enum literals, HTTP,
+     OAuth, URLs, DTOs, or UI details.
    - **Driver Honesty & Hexagonal Wiring (Drivers):** Drivers call a single
      domain application/use-case entry point rather than faking domain state,
-     and wire real adapters against stubbed external boundaries where needed.
+     and wire real adapters against stubbed external boundaries where needed;
+     flag stdout/log string scraping in in-process drivers (prefer querying
+     structured domain results or port state; reserve CLI text parsing for
+     explicit CLI or E2E contract tests).
 
 ## Output Format
 
 Report findings concisely with exact `file://` links:
 
 - **Must Fix:** Story misalignment, multi-concept or adapter-coupled specs,
-  trivial/tautological assertions, DSL leaks, or faked driver state.
+  trivial/tautological assertions, hidden DSL assertions, tautological
+  production-helper oracles, DSL leaks, stdout scraping in in-process drivers,
+  or faked driver state.
 - **Should Consider:** Naming, clarity, or missing edge-case coverage.
 - **Looks Good:** What aligns well.

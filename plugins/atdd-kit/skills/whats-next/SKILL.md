@@ -45,7 +45,10 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
    - Compare every scenario and Slice Sequence item in each `three-amigos-*.md`
      doc against implemented specs and `git stash list` to classify specs as
      implemented, `Stashed WIP`, or `Missing`, and surface upcoming non-spec
-     slices (e.g., `[Tidy]` prep steps or boundary/infrastructure slices).
+     slices (e.g., `[Tidy]` prep steps or boundary/infrastructure slices). When
+     every scenario and slice in an active `three-amigos-*.md` doc is already
+     implemented, flag it as ready to close (mark `Status: done` or check off
+     its `- [ ]` items) without editing it.
    - List unchecked (`- [ ]`) items from the configured TODO checklist (and
      any other checklist `.md` files), noting explicitly if any item or
      sub-item is already resolved in code (without editing the checklist).
@@ -58,7 +61,9 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
    - **Upcoming Slice Items & Missing / Stashed Specs (from Three Amigos):**
      Table or bullets covering every upcoming tagged slice (with its tag) with
      source doc, target spec/layer, and status (`Pending`, `Missing`, or
-     `Stashed WIP`).
+     `Stashed WIP`). Call out any active `three-amigos-*.md` doc whose slices
+     and scenarios are all implemented as ready to close (`Status: done` or
+     checked-off `- [ ]` items).
    - **Open Checklist TODOs:** Unchecked `- [ ]` items from the configured
      TODO checklist.
    - **Working Tree & Stashes:** Any uncommitted changes or relevant stashes.
