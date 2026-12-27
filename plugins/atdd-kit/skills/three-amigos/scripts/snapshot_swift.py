@@ -7,9 +7,11 @@ from pathlib import Path
 import re
 
 from snapshot_swift_source import (
+    SwiftLexerState,
     collect_func_signature,
     extract_sources_map,
     find_swift_files,
+    strip_comments_and_strings,
 )
 
 SUITE_RE = re.compile(r'@Suite\("([^"]+)"\)')
@@ -19,7 +21,11 @@ STRUCT_RE = re.compile(r"\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)\b")
 PUBLIC_DSL_STRUCT_RE = re.compile(r"\bpublic\s+struct\s+([A-Za-z_][A-Za-z0-9_]*DSL)\b")
 PUBLIC_FUNC_DECL_RE = re.compile(r"^public\s+func\s+")
 LEADING_PUBLIC_RE = re.compile(r"^public\s+")
-PUBLIC_PROTOCOL_RE = re.compile(r"\bpublic\s+protocol\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+PROTOCOL_DECL_RE = re.compile(
+    r"^(?:(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?|"
+    r"public|internal|nonisolated)\s+)*"
+    r"protocol\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+)
 
 
 @dataclass
@@ -167,9 +173,9 @@ def _is_protocol_method_line(state: _ProtocolScanState, stripped: str) -> bool:
 def _try_enter_protocol(
     state: _ProtocolScanState, stripped: str, lines: list[str]
 ) -> None:
-    if state.current_proto is not None:
+    if state.current_proto is not None or state.brace_depth != 0:
         return
-    match = PUBLIC_PROTOCOL_RE.search(stripped)
+    match = PROTOCOL_DECL_RE.match(stripped)
     if match:
         state.current_proto = match.group(1)
         state.proto_depth = state.brace_depth
@@ -186,37 +192,66 @@ def _reset_protocol_if_closed(state: _ProtocolScanState) -> None:
         state.proto_depth = None
 
 
+def _advance_protocol_braces(
+    state: _ProtocolScanState,
+    file_lines: list[str],
+    code_line: str,
+    start_idx: int,
+    end_idx: int,
+    lexer: SwiftLexerState,
+) -> None:
+    delta = code_line.count("{") - code_line.count("}")
+    for pos in range(start_idx + 1, end_idx + 1):
+        clean = strip_comments_and_strings(file_lines[pos], lexer)
+        delta += clean.count("{") - clean.count("}")
+    state.brace_depth += delta
+    _reset_protocol_if_closed(state)
+
+
 def _extract_protocol_lines(file_lines: list[str]) -> list[str]:
     lines: list[str] = []
     state = _ProtocolScanState()
+    lexer = SwiftLexerState()
 
     idx = 0
     while idx < len(file_lines):
-        stripped = file_lines[idx].strip()
+        code_line = strip_comments_and_strings(file_lines[idx], lexer)
+        stripped = code_line.strip()
         _try_enter_protocol(state, stripped, lines)
         if state.current_proto is not None and _is_protocol_method_line(state, stripped):
             sig, end_idx = collect_func_signature(file_lines, idx)
             lines.append(f"    - `{sig}`")
+            _advance_protocol_braces(state, file_lines, code_line, idx, end_idx, lexer)
             idx = end_idx + 1
             continue
 
-        state.brace_depth += stripped.count("{") - stripped.count("}")
-        _reset_protocol_if_closed(state)
+        _advance_protocol_braces(state, file_lines, code_line, idx, idx, lexer)
         idx += 1
 
     return lines
 
 
+def _extract_driver_file(path: Path, repo_root: Path) -> list[str]:
+    file_lines = path.read_text(encoding="utf-8").splitlines()
+    proto_lines = _extract_protocol_lines(file_lines)
+    if not proto_lines:
+        return []
+    rel = path.relative_to(repo_root).as_posix()
+    return [f"- `{rel}`:", *proto_lines]
+
+
 def extract_driver_protocols(
     repo_root: Path, driver_rel: str = "Tests/Driver"
 ) -> list[str]:
-    """Extract driver protocols and methods from DriverProtocols.swift."""
-    proto_file = repo_root / driver_rel / "DriverProtocols.swift"
-    if not proto_file.is_file():
-        return [f"({driver_rel}/DriverProtocols.swift not found)"]
+    """Extract driver protocols and methods from all Swift files under driver_rel."""
+    driver_dir = repo_root / driver_rel
+    if not driver_dir.is_dir():
+        return [f"({driver_rel} directory not found)"]
 
-    file_lines = proto_file.read_text(encoding="utf-8").splitlines()
-    return [f"- `{driver_rel}/DriverProtocols.swift`:", *_extract_protocol_lines(file_lines)]
+    lines: list[str] = []
+    for path in find_swift_files(driver_dir):
+        lines.extend(_extract_driver_file(path, repo_root))
+    return lines or ["(no driver protocols found)"]
 
 
 __all__ = [

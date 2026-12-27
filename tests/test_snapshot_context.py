@@ -77,6 +77,118 @@ class SnapshotContextTests(unittest.TestCase):
         self.assertIn("`protocol BankDriver`", joined)
         self.assertIn("`func setupStandardAccounts()`", joined)
 
+    def test_extract_driver_protocols_scans_multiple_and_nested_swift_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver_dir = root / "Tests" / "Driver"
+            nested_dir = driver_dir / "Auth"
+            hidden_dir = driver_dir / ".hidden"
+            nested_dir.mkdir(parents=True)
+            hidden_dir.mkdir(parents=True)
+            (driver_dir / "AppDriver.swift").write_text(
+                "public protocol AppDriver {\n"
+                "    func launch()\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (nested_dir / "AuthDriver.swift").write_text(
+                "protocol AuthDriver: Sendable {\n"
+                "    func signIn(\n"
+                "        user: String\n"
+                "    ) async\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (hidden_dir / "HiddenDriver.swift").write_text(
+                "public protocol HiddenDriver {\n"
+                "    func ignoreMe()\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_driver_protocols(root)
+
+        joined = "\n".join(lines)
+        self.assertLess(
+            joined.index("Tests/Driver/AppDriver.swift"),
+            joined.index("Tests/Driver/Auth/AuthDriver.swift"),
+        )
+        self.assertIn("`protocol AppDriver`", joined)
+        self.assertIn("`protocol AuthDriver`", joined)
+        self.assertIn("`func signIn(user: String) async`", joined)
+        self.assertNotIn("HiddenDriver", joined)
+
+    def test_extract_driver_protocols_skips_files_without_protocols(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver_dir = root / "Tests" / "Driver"
+            driver_dir.mkdir(parents=True)
+            (driver_dir / "ConcreteDriver.swift").write_text(
+                "public final class ConcreteDriver {\n"
+                "    public func run() {}\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (driver_dir / "RealProtocol.swift").write_text(
+                "public protocol RealProtocol {\n"
+                "    func start()\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_driver_protocols(root)
+
+        joined = "\n".join(lines)
+        self.assertIn("RealProtocol.swift", joined)
+        self.assertNotIn("ConcreteDriver.swift", joined)
+
+    def test_extract_driver_protocols_ignores_private_and_commented_protocols(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver_dir = root / "Tests" / "Driver"
+            driver_dir.mkdir(parents=True)
+            (driver_dir / "MixedDriver.swift").write_text(
+                "// public protocol CommentedOut { func skip() }\n"
+                "private protocol PrivateDriver {\n"
+                "    func secret()\n"
+                "}\n"
+                "fileprivate protocol FilePrivateDriver {\n"
+                "    func local()\n"
+                "}\n"
+                'let sample = "public protocol InString { func nope() }"\n'
+                "/* public protocol InBlock {\n"
+                "    func hidden()\n"
+                "} */\n"
+                "public protocol VisibleDriver {\n"
+                "    func open()\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            lines = snapshot_context.extract_driver_protocols(root)
+
+        joined = "\n".join(lines)
+        self.assertNotIn("CommentedOut", joined)
+        self.assertNotIn("PrivateDriver", joined)
+        self.assertNotIn("FilePrivateDriver", joined)
+        self.assertNotIn("InString", joined)
+        self.assertNotIn("InBlock", joined)
+        self.assertIn("`protocol VisibleDriver`", joined)
+        self.assertIn("`func open()`", joined)
+
+    def test_extract_driver_protocols_reports_missing_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lines = snapshot_context.extract_driver_protocols(Path(tmp))
+
+        self.assertEqual(lines, ["(Tests/Driver directory not found)"])
+
+    def test_extract_driver_protocols_reports_when_no_protocols_found(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver_dir = root / "Tests" / "Driver"
+            driver_dir.mkdir(parents=True)
+            (driver_dir / "Helper.swift").write_text("struct Helper {}\n", encoding="utf-8")
+            lines = snapshot_context.extract_driver_protocols(root)
+
+        self.assertEqual(lines, ["(no driver protocols found)"])
+
     def test_extract_sources_map_ignores_switch_cases_and_private_dtos(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
