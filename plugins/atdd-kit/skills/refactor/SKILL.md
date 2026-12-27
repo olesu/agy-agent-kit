@@ -35,17 +35,16 @@ rules live in `refactorer`.
      `GEMINI.md`.
    - Never mix behavioral edits into `[Tidy]`, and never edit or weaken
      acceptance specs or lint configs without explicit user approval.
-3. **Verify & Layer-Diff Gate:**
-   - Run the repository's full verification script once, then call
-     `check_layer_diff` (`mode: "tidy"`).
+3. **Verify, Layer-Diff Gate & Pre-Review Bundle:**
+   - Run the repository's full verification script once, then run
+     `prepare_review_bundle.py --repo <path> --mode tidy --output`
+     `<artifact-dir>/scratch/review-bundle.md` (executes the `tidy` Layer-Diff
+     Gate, computes `needs_atdd_reviewer` and `code_reviewer_model`, splits
+     mechanical test `--stat`, and writes the shared bundle file).
 4. **Review Gate & Handoff:**
-   - Capture the diff (for large mechanical test sweeps, inline production and
-     driver diffs plus `git diff --stat` for mechanical test updates so
-     reviewers can inspect test files on demand) and the Layer-Diff Gate
-     report, and pass both directly to `code-reviewer` (`Model: "flash"`).
-   - Run `atdd-reviewer` (`Model: "flash"`) in parallel whenever specs, DSL, or
-     driver behavior changed; skip it when the only driver-layer edit is a
-     mechanical signature update in the test composition root (e.g.,
-     `TestEnvironment` or test fixtures/conftest).
+   - Point `code-reviewer` (`Model` set to `code_reviewer_model`) at
+     `<artifact-dir>/scratch/review-bundle.md` instead of re-emitting diffs.
+   - When `needs_atdd_reviewer` is `true`, run `atdd-reviewer`
+     (`Model: "flash"`) in parallel against the same bundle file.
    - Stop for human review and commit before layering any behavioral slice on
      top.

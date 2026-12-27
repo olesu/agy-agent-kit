@@ -223,10 +223,20 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
      visible duplication/coupling). Pass the confirmed-green status, changed
      file paths, and fast test command; `refactorer` runs fast targeted tests
      only, leaving the single full verification run to Step 3.3.
-3. **Single Full Verification + Layer-Diff Gate:**
-   - Run the repository's full verification script **once**, then call
-     `check_layer_diff` (MCP tool with `repo_path` and `mode`: `vertical`,
-     `adapter`, `e2e`, or `tidy`) or `verify --mode <mode>`. CLI fallback:
+3. **Single Full Verification + Layer-Diff Gate + Pre-Review Bundle:**
+   - Run the repository's full verification script **once**, then run
+     `prepare_review_bundle.py` (which executes the Layer-Diff Gate, computes
+     deterministic `needs_refactorer`, `needs_atdd_reviewer`, and
+     `code_reviewer_model` routing, splits large mechanical test `--stat`
+     summaries, includes untracked files, and writes a shared bundle file):
+
+     ```sh
+     python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/prepare_review_bundle.py --repo <path> --mode <mode> [--staged|--staged-only] [--allow-protected <exact-path>] --output <artifact-dir>/scratch/review-bundle.md
+     ```
+
+   - For gate-only checks without generating a bundle, `check_layer_diff` (MCP
+     tool with `repo_path` and `mode`: `vertical`, `adapter`, `e2e`, or `tidy`)
+     remains available:
 
      ```sh
      python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/check_layer_diff.py --repo <path> --mode <mode> [--staged|--staged-only] [--allow-protected <exact-path>]
@@ -235,18 +245,14 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
    - Pass `allow_protected` (CLI: `--allow-protected <exact-path>`) **only**
      for exact protected file path(s) the user explicitly approved editing —
      never broad globs when specific files suffice. Halt if verification or
-     `check_layer_diff` fails.
-4. **Parallel Review Gate (Supply Diff + Report):**
-   - Capture `git diff` (plus any untracked changed file contents) once—for
-     large mechanical test sweeps, inline production and driver diffs plus
-     `git diff --stat` for mechanical test updates—and pass both the diff and
-     the `check_layer_diff` report directly in the reviewer prompt(s):
-     - Invoke `code-reviewer` (`Model: "flash"`, or `"inherit"` for complex or
-       security-sensitive diffs) against `GEMINI.md`.
-     - Whenever specs, DSL, or driver behavior changed (skip if the only
-       driver-layer edit is a mechanical signature update in the test
-       composition root such as `TestEnvironment` or test fixtures/conftest),
-       invoke `atdd-reviewer`
+     the Layer-Diff Gate fails.
+4. **Parallel Review Gate (Shared Bundle File):**
+   - Point reviewer subagent(s) at `<artifact-dir>/scratch/review-bundle.md`
+     so they read it directly instead of re-emitting diffs in prompts, and
+     follow the routing printed by `prepare_review_bundle.py`:
+     - Invoke `code-reviewer` (`Model` set to `code_reviewer_model`: `"flash"`
+       or `"inherit"`) against `GEMINI.md`.
+     - When `needs_atdd_reviewer` is `true`, invoke `atdd-reviewer`
        (`Model: "flash"`, following `atdd-review`) **in parallel** in the same
        turn.
    - Stop and present results for human review. When the completed change is
