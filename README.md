@@ -102,7 +102,8 @@ python3 -B scripts/verify.py
 - **Project Plugin (`plugins/project-kit`):** Self-contained for both
   `install.py` and standalone `agy plugin install`. Its bundled stdio MCP
   server (`mcp_config.json` -> `scripts/project_mcp_server.py`) runs
-  `read_todo` and `save_todo` outside the terminal sandbox with `-B` and
+  `read_todo`, `save_todo`, `add_todo_item`, and `remove_todo_item` outside the
+  terminal sandbox with `-B` and
   `PYTHONDONTWRITEBYTECODE=1`, resolving `docs_dir` and `todo_file` (default
   `todo.md`) from `.agents/project.json`.
 

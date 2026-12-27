@@ -52,7 +52,9 @@ class ProjectMcpServerTests(unittest.TestCase):
         )
         assert list_resp is not None
         names = [t["name"] for t in list_resp["result"]["tools"]]
-        self.assertEqual(names, ["read_todo", "save_todo"])
+        self.assertEqual(
+            names, ["read_todo", "save_todo", "add_todo_item", "remove_todo_item"]
+        )
 
         unknown_method = project_mcp_server.handle_message(
             {"jsonrpc": "2.0", "id": 4, "method": "resources/list"}
@@ -347,11 +349,112 @@ class ProjectMcpServerTests(unittest.TestCase):
             self.assertEqual(len(lines), 3)
             self.assertEqual(lines[0]["id"], 1)
             self.assertEqual(lines[1]["id"], 2)
-            self.assertEqual(len(lines[1]["result"]["tools"]), 2)
+            self.assertEqual(len(lines[1]["result"]["tools"]), 4)
             self.assertEqual(lines[2]["id"], 3)
             self.assertFalse(lines[2]["result"]["isError"])
             self.assertIn("Subprocess check", lines[2]["result"]["content"][0]["text"])
             self.assertEqual(list(isolated_plugin.rglob("__pycache__")), [])
+
+    def _call_tool(
+        self, name: str, arguments: dict[str, object], *, req_id: int = 1
+    ) -> tuple[bool, str]:
+        resp = project_mcp_server.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            },
+            lint_runner=lambda _path: (0, ""),
+        )
+        assert resp is not None
+        result = resp["result"]
+        return bool(result["isError"]), str(result["content"][0]["text"])
+
+    def _setup_repo(self, root: Path) -> tuple[Path, Path]:
+        repo = root / "repo"
+        docs_dir = root / "docs"
+        (repo / ".agents").mkdir(parents=True)
+        docs_dir.mkdir(parents=True)
+        (repo / ".agents" / "project.json").write_text(
+            json.dumps({"docs_dir": str(docs_dir)}), encoding="utf-8"
+        )
+        return repo, docs_dir
+
+    def test_add_todo_item_creates_and_appends_without_full_rewrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, docs_dir = self._setup_repo(Path(tmp))
+            is_error, text = self._call_tool(
+                "add_todo_item",
+                {
+                    "repo_path": str(repo),
+                    "title": "Add atomic operations",
+                    "details": ["Avoid whole-file rewrites"],
+                },
+            )
+            self.assertFalse(is_error)
+            self.assertIn("Added: Add atomic operations", text)
+            saved = (docs_dir / "todo.md").read_text(encoding="utf-8")
+            self.assertIn("- [ ] **Add atomic operations**", saved)
+            self.assertIn("  - Avoid whole-file rewrites", saved)
+
+    def test_add_todo_item_rejects_invalid_details_type(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, _ = self._setup_repo(Path(tmp))
+            is_error, text = self._call_tool(
+                "add_todo_item",
+                {"repo_path": str(repo), "title": "Valid", "details": [123]},
+            )
+            self.assertTrue(is_error)
+            self.assertIn("details", text)
+
+    def test_add_todo_item_rejects_duplicate_title(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, docs_dir = self._setup_repo(Path(tmp))
+            (docs_dir / "todo.md").write_text(
+                "# TODO\n\n- [ ] **Existing task**\n", encoding="utf-8"
+            )
+            is_error, text = self._call_tool(
+                "add_todo_item",
+                {"repo_path": str(repo), "title": "existing task"},
+            )
+            self.assertTrue(is_error)
+            self.assertIn("Duplicate TODO item", text)
+
+    def test_remove_todo_item_removes_unique_match_and_inserts_placeholder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, docs_dir = self._setup_repo(Path(tmp))
+            (docs_dir / "todo.md").write_text(
+                "# TODO\n\n- [ ] **Only task**\n  - Detail\n", encoding="utf-8"
+            )
+            is_error, text = self._call_tool(
+                "remove_todo_item",
+                {"repo_path": str(repo), "match": "only"},
+            )
+            self.assertFalse(is_error)
+            self.assertIn("Removed: Only task", text)
+            saved = (docs_dir / "todo.md").read_text(encoding="utf-8")
+            self.assertIn("(No open TODOs)", saved)
+
+    def test_remove_todo_item_rejects_missing_and_ambiguous_match(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, docs_dir = self._setup_repo(Path(tmp))
+            (docs_dir / "todo.md").write_text(
+                "# TODO\n\n- [ ] **Fix alpha**\n- [ ] **Fix beta**\n", encoding="utf-8"
+            )
+            missing_err, missing_text = self._call_tool(
+                "remove_todo_item",
+                {"repo_path": str(repo), "match": "gamma"},
+            )
+            self.assertTrue(missing_err)
+            self.assertIn("No TODO item matched", missing_text)
+
+            ambig_err, ambig_text = self._call_tool(
+                "remove_todo_item",
+                {"repo_path": str(repo), "match": "fix"},
+            )
+            self.assertTrue(ambig_err)
+            self.assertIn("Ambiguous match", ambig_text)
 
     def test_executable_script_hygiene(self) -> None:
         scripts = [

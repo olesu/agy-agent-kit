@@ -3,13 +3,16 @@
 
 from __future__ import annotations
 
-import argparse
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 import glob as _glob
 import io
 from pathlib import Path
 import sys
 from typing import Any
+
+import todo_cli
+from todo_cli import LintRunner, TodoCliArgs
+import todo_markdown
 
 sys.dont_write_bytecode = True
 
@@ -29,7 +32,6 @@ from agent_kit_common import (
     resolve_todo_filename,
     run_git,
     run_markdownlint,
-    to_file_uri,
 )
 
 
@@ -58,7 +60,7 @@ def resolve_todo_path(
     if not folders:
         raise FileNotFoundError(
             "External docs folder not configured or not found. "
-            "Set 'docs_dir' in .agents/project.json (or pass drive_dir)."
+            + "Set 'docs_dir' in .agents/project.json (or pass drive_dir)."
         )
 
     target = folders[0] / filename
@@ -114,7 +116,7 @@ def save_todo(
     dry_run: bool = False,
     skip_markdownlint: bool = False,
     git_runner: GitRunner = run_git,
-    lint_runner: Any = run_markdownlint,
+    lint_runner: LintRunner = run_markdownlint,
     env: Mapping[str, str] | None = None,
 ) -> tuple[Path | None, list[str]]:
     """Write the external TODO checklist and optionally run markdownlint-cli2."""
@@ -155,124 +157,119 @@ def save_todo(
     return target, []
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def add_todo_item(
+    *,
+    title: str,
+    details: Sequence[str] = (),
+    repo_root: Path,
+    drive_dir: Path | None = None,
+    todo_file: str | None = None,
+    dry_run: bool = False,
+    skip_markdownlint: bool = False,
+    git_runner: GitRunner = run_git,
+    lint_runner: LintRunner = run_markdownlint,
+    env: Mapping[str, str] | None = None,
+) -> tuple[Path | None, list[str]]:
+    """Atomically append one formatted TODO item without caller-side full rewrite."""
+    target, existing_content, errors = read_todo(
+        repo_root=repo_root,
+        drive_dir=drive_dir,
+        todo_file=todo_file,
+        git_runner=git_runner,
+        env=env,
+    )
+    if errors:
+        return None, errors
+
+    try:
+        updated = todo_markdown.add_todo_item_markdown(
+            existing_content, title=title, details=details
+        )
+    except ValueError as exc:
+        return target, [str(exc)]
+
+    return save_todo(
+        content=updated,
+        repo_root=repo_root,
+        drive_dir=drive_dir,
+        todo_file=todo_file,
+        dry_run=dry_run,
+        skip_markdownlint=skip_markdownlint,
+        git_runner=git_runner,
+        lint_runner=lint_runner,
+        env=env,
+    )
+
+
+def remove_todo_item(
+    *,
+    match: str,
+    repo_root: Path,
+    drive_dir: Path | None = None,
+    todo_file: str | None = None,
+    dry_run: bool = False,
+    skip_markdownlint: bool = False,
+    git_runner: GitRunner = run_git,
+    lint_runner: LintRunner = run_markdownlint,
+    env: Mapping[str, str] | None = None,
+) -> tuple[Path | None, str | None, list[str]]:
+    """Atomically remove the single matching TODO item from the checklist."""
+    target, existing_content, errors = read_todo(
+        repo_root=repo_root,
+        drive_dir=drive_dir,
+        todo_file=todo_file,
+        git_runner=git_runner,
+        env=env,
+    )
+    if errors:
+        return None, None, errors
+    if existing_content is None:
+        return target, None, [f"TODO file does not exist: {target}"]
+
+    try:
+        updated, removed_title = todo_markdown.remove_todo_item_markdown(
+            existing_content, match=match
+        )
+    except ValueError as exc:
+        return target, None, [str(exc)]
+
+    saved_path, save_errors = save_todo(
+        content=updated,
+        repo_root=repo_root,
+        drive_dir=drive_dir,
+        todo_file=todo_file,
+        dry_run=dry_run,
+        skip_markdownlint=skip_markdownlint,
+        git_runner=git_runner,
+        lint_runner=lint_runner,
+        env=env,
+    )
+    return saved_path, removed_title, save_errors
+
+
+def parse_args(argv: list[str] | None = None) -> TodoCliArgs:
     """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(
-        description="Read and write external project TODO checklists."
-    )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--read",
-        action="store_true",
-        help="Read the external TODO checklist (default).",
-    )
-    mode.add_argument(
-        "--write",
-        action="store_true",
-        help="Write the external TODO checklist from --input or stdin.",
-    )
-    parser.add_argument(
-        "--repo",
-        type=Path,
-        default=Path.cwd(),
-        help="Repository root for .agents/project.json and repo-isolation guard.",
-    )
-    parser.add_argument(
-        "--drive-dir",
-        type=Path,
-        default=None,
-        help="Explicit external docs folder (overrides env and .agents/project.json).",
-    )
-    parser.add_argument(
-        "--todo-file",
-        default=None,
-        help="Override TODO filename (defaults to .agents/project.json todo_file or todo.md).",
-    )
-    parser.add_argument(
-        "--input",
-        type=Path,
-        default=None,
-        help="Input markdown file for --write (reads stdin if omitted).",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Validate and print target path + URI without writing.",
-    )
-    parser.add_argument(
-        "--skip-markdownlint",
-        action="store_true",
-        help="Skip running markdownlint-cli2 after writing.",
-    )
-    return parser.parse_args(argv)
+    return todo_cli.parse_args(argv)
 
 
 def main(
     argv: list[str] | None = None,
     *,
     git_runner: GitRunner = run_git,
-    lint_runner: Any = run_markdownlint,
+    lint_runner: LintRunner = run_markdownlint,
     stdin_stream: io.TextIOBase | None = None,
 ) -> int:
     """CLI entry point."""
-    args = parse_args(argv)
-
-    if args.write:
-        if args.input is not None:
-            try:
-                content = args.input.read_text(encoding="utf-8")
-            except OSError as exc:
-                print(
-                    f"ERROR: Failed to read input file {args.input}: {exc}",
-                    file=sys.stderr,
-                )
-                return 1
-        else:
-            stream = stdin_stream if stdin_stream is not None else sys.stdin
-            content = stream.read()
-
-        target, errors = save_todo(
-            content=content,
-            repo_root=args.repo,
-            drive_dir=args.drive_dir,
-            todo_file=args.todo_file,
-            dry_run=args.dry_run,
-            skip_markdownlint=args.skip_markdownlint,
-            git_runner=git_runner,
-            lint_runner=lint_runner,
-        )
-        if errors:
-            for err in errors:
-                print(f"ERROR: {err}", file=sys.stderr)
-            return 1
-        assert target is not None
-        prefix = "Dry run" if args.dry_run else "Saved"
-        print(f"{prefix}: {target}")
-        print(f"URI: {to_file_uri(target)}")
-        return 0
-
-    target, content, errors = read_todo(
-        repo_root=args.repo,
-        drive_dir=args.drive_dir,
-        todo_file=args.todo_file,
+    return todo_cli.run_cli(
+        argv,
+        read_fn=read_todo,
+        save_fn=save_todo,
+        add_fn=add_todo_item,
+        remove_fn=remove_todo_item,
         git_runner=git_runner,
+        lint_runner=lint_runner,
+        stdin_stream=stdin_stream,
     )
-    if errors:
-        for err in errors:
-            print(f"ERROR: {err}", file=sys.stderr)
-        return 1
-
-    assert target is not None
-    print(f"File: {target}")
-    print(f"URI: {to_file_uri(target)}")
-    if content is None:
-        print("Exists: false")
-        print("\n(TODO file does not exist yet; run --write to create it.)")
-    else:
-        print("Exists: true")
-        print()
-        print(content.rstrip())
-    return 0
 
 
 if __name__ == "__main__":

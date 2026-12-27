@@ -51,14 +51,17 @@ notes in the git repository.
      line so the file stays non-empty and markdownlint-clean.
    - Wrap lines cleanly (`<= 80` characters) and keep markdownlint-clean
      formatting.
-   - Persist via the `save_todo` MCP tool with `repo_path` and `content` (it
-     writes the external file and runs `markdownlint-cli2` automatically).
-   - If the MCP server is unavailable, pipe the updated markdown to the CLI
-     fallback (`--write --repo <repo-root>`).
+   - For single-item updates, prefer the atomic `add_todo_item` (`repo_path`,
+     `title`, optional `details`) or `remove_todo_item` (`repo_path`, `match`)
+     MCP tools to avoid re-emitting the entire checklist. CLI fallback:
+     `--add "<title>" [--detail "<line>"]` or `--remove "<match>"`.
+   - Reserve `save_todo` (CLI `--write`) for multi-item rewrites, reordering,
+     or initial custom headings. All write paths run `markdownlint-cli2`
+     automatically.
 
 4. **Verify and report:**
-   - Confirm the target path and `URI` returned by `save_todo` (or re-read if
-     needed).
+   - Confirm the target path and `URI` returned by the write tool (or re-read
+     if needed).
    - Summarize what was read, added, updated, or removed (including concise
      resolution notes in chat for removed items), with a clickable `file://`
      link to the checklist file.

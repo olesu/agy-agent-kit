@@ -14,6 +14,11 @@ prompts:
   `todo_file`, defaulting to `todo.md`) and reads the external checklist.
 - `save_todo`: Validates, writes, and lints the external checklist (refusing to
   write inside the repository).
+- `add_todo_item`: Atomically appends one formatted, wrapped checklist item
+  (rejecting case-insensitive duplicate titles) and runs `markdownlint-cli2`.
+- `remove_todo_item`: Atomically removes the single item matching a substring
+  query (inserting `(No open TODOs)` when the last item is removed) and runs
+  `markdownlint-cli2`.
 
 ## Installation & Project Pairing
 
