@@ -24,7 +24,6 @@ for _rel_path in (
 from agent_kit_common import (
     DRIVE_ATDD_GLOB,
     GitRunner,
-    load_repo_config,
     run_git,
     run_markdownlint,
     to_file_uri,
@@ -393,34 +392,18 @@ def _run_collect_atdd_status(
     if err is not None:
         return _tool_result(err, is_error=True)
 
-    all_lines: list[str] = []
-    all_errors: list[str] = []
-    config: dict[str, Any] = {}
-
-    if not git_only:
-        config = load_repo_config(repo_root)
-        drive_lines, drive_errors = collect_atdd_status.collect_drive_docs(
+    try:
+        all_lines, all_errors = collect_atdd_status.collect_status(
+            repo_root,
+            drive_only=drive_only,
+            git_only=git_only,
+            include_completed=include_completed,
             drive_glob=drive_glob,
             drive_dir=drive_dir,
-            repo_root=repo_root,
-            repo_config=config,
             git_runner=git_runner,
-            include_completed=include_completed,
         )
-        all_lines.extend(drive_lines)
-        all_errors.extend(drive_errors)
-
-    if not drive_only:
-        git_lines, git_errors = collect_atdd_status.collect_git_state(
-            repo_root, git_runner=git_runner
-        )
-        all_lines.extend(git_lines)
-        all_errors.extend(git_errors)
-
-    if not drive_only and not git_only:
-        all_lines.extend(
-            collect_atdd_status.collect_spec_index(repo_root, repo_config=config)
-        )
+    except ValueError as exc:
+        return _tool_result(f"ERROR: {exc}", is_error=True)
 
     body = "\n".join(all_lines)
     if all_errors:
@@ -499,39 +482,31 @@ def _call_tool(
     if repo_err is not None or repo_root is None:
         return _tool_result(repo_err or "Invalid 'repo_path'.", is_error=True)
 
+    handlers = {
+        "snapshot_context": lambda: _run_snapshot_context(
+            repo_root, arguments, drive_glob=drive_glob, git_runner=git_runner
+        ),
+        "save_workshop_doc": lambda: _run_save_workshop_doc(
+            repo_root,
+            arguments,
+            drive_glob=drive_glob,
+            git_runner=git_runner,
+            lint_runner=lint_runner,
+        ),
+        "collect_atdd_status": lambda: _run_collect_atdd_status(
+            repo_root, arguments, drive_glob=drive_glob, git_runner=git_runner
+        ),
+        "check_layer_diff": lambda: _run_check_layer_diff(
+            repo_root, arguments, git_runner=git_runner
+        ),
+    }
+    handler = handlers.get(name)
+    if handler is None:
+        return _tool_result(f"Unknown tool: {name}", is_error=True)
     try:
-        if name == "snapshot_context":
-            return _run_snapshot_context(
-                repo_root,
-                arguments,
-                drive_glob=drive_glob,
-                git_runner=git_runner,
-            )
-        if name == "save_workshop_doc":
-            return _run_save_workshop_doc(
-                repo_root,
-                arguments,
-                drive_glob=drive_glob,
-                git_runner=git_runner,
-                lint_runner=lint_runner,
-            )
-        if name == "collect_atdd_status":
-            return _run_collect_atdd_status(
-                repo_root,
-                arguments,
-                drive_glob=drive_glob,
-                git_runner=git_runner,
-            )
-        if name == "check_layer_diff":
-            return _run_check_layer_diff(
-                repo_root,
-                arguments,
-                git_runner=git_runner,
-            )
+        return handler()
     except ValueError as exc:
         return _tool_result(f"ERROR: {exc}", is_error=True)
-
-    return _tool_result(f"Unknown tool: {name}", is_error=True)
 
 
 def handle_message(

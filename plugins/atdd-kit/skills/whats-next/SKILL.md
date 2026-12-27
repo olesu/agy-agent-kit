@@ -30,28 +30,27 @@ Three Amigos specs, checklist TODOs, and any in-progress or stashed work.
      python3 -B ~/.gemini/config/plugins/atdd-kit/skills/whats-next/scripts/collect_atdd_status.py
      ```
 
-2. **Inspect repository specs & referenced files (only as needed):**
-   - Treat the compact spec index (e.g., `@Suite`/`@Test`, pytest/unittest, or
-     Gherkin scenarios) returned by `collect_atdd_status` as the primary spec
-     baseline instead of reading every spec file in full. Only call `read_file`
-     on individual spec files when verifying ambiguous details not shown in the
-     index.
-   - Read any workspace files referenced by unchecked (`- [ ]`) items in the
-     configured TODO checklist (`todo_file` in `.agents/project.json`,
-     defaulting to `todo.md`) to verify whether each item or sub-item is still
-     open or already resolved in current code.
+2. **Review parsed summary & inspect referenced files only as needed:**
+   - `collect_atdd_status` now parses active `three-amigos-*.md` docs down to
+     slices, scenario rows, and unchecked tasks (pass `include_completed: true`
+     for full bodies), and appends `=== PRE-CROSS-CHECK SUMMARY ===` matching
+     scenarios against the spec index and `git stash show --name-only` while
+     checking existence of paths referenced in `todo_file`.
+   - Treat the compact spec index and pre-cross-check summary as the primary
+     baseline. Call `read_file` only on individual specs or referenced files
+     when verifying semantic resolution details not answered by existence or
+     name matching.
 
-3. **Cross-check coverage:**
-   - Compare every scenario and Slice Sequence item in each `three-amigos-*.md`
-     doc against implemented specs and `git stash list` to classify specs as
-     implemented, `Stashed WIP`, or `Missing`, and surface upcoming non-spec
-     slices (e.g., `[Tidy]` prep steps or boundary/infrastructure slices). When
-     every scenario and slice in an active `three-amigos-*.md` doc is already
-     implemented, flag it as ready to close (mark `Status: done` or check off
-     its `- [ ]` items) without editing it.
+3. **Confirm coverage:**
+   - Review every scenario and Slice Sequence item in the parsed summary and
+     pre-cross-check classifications (`Implemented`, `Stashed WIP`, `Missing`),
+     and surface upcoming non-spec slices (e.g., `[Tidy]` prep steps or
+     boundary/infrastructure slices). Flag any workshop listed under
+     `Ready to close:` without editing it.
    - List unchecked (`- [ ]`) items from the configured TODO checklist (and
-     any other checklist `.md` files), noting explicitly if any item or
-     sub-item is already resolved in code (without editing the checklist).
+     any other checklist `.md` files), noting explicitly if any referenced path
+     is missing or if an item is already resolved in code (without editing the
+     checklist).
 
 4. **Present the summary:**
    - **Recommended Next Step:** One concrete next action (e.g., running a
