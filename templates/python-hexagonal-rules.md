@@ -61,3 +61,8 @@ Enforce layer isolation declaratively via `static-guard` AST
 - **Import-boundary rules:** Declare `import_boundaries` in
   `.agents/project.json` to block forbidden imports across `tests/specs/**`,
   `src/*/domain/**`, and `src/*/ui/**` at edit-time and in `verify.py`.
+- **Type-checker alignment:** Pin `[tool.pyright]` in `pyproject.toml` (or
+  `pyrightconfig.json`) with `typeCheckingMode = "strict"`,
+  `reportImplicitStringConcatenation = "error"`, and
+  `reportUnusedCallResult = "none"` so CLI `pyright`, `static-guard`, and
+  `basedpyright` editors enforce the same bar.
