@@ -63,7 +63,12 @@ Override any field under `"static_guard"` in `.agents/project.json`:
 | `block_inline_disables` | `true` | Block added shellcheck/type disables |
 
 Define declarative Python layer-isolation rules at the top level of
-`.agents/project.json` (or inside `"static_guard"`):
+`.agents/project.json` (or inside `"static_guard"`). When
+`"import_boundaries"` is omitted, `"snapshot_profile"` (or
+`"layer_diff_gate.profile"`) auto-derives Hexagonal presets for
+`"python-hexagonal"` and `"swift-hexagonal"`; Python presets also honor
+`"layer_diff_gate.layers"` and `"layer_diff_gate.extra_layers"` so flat and
+nested layouts share the same domain, UI, specs, DSL, and steps boundaries:
 
 ```json
 {

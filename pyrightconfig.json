@@ -1,4 +1,10 @@
 {
+  "typeCheckingMode": "standard",
+  "strict": [
+    "plugins/static-guard/scripts/hexagonal_presets.py",
+    "tests/test_static_guard_atdd.py"
+  ],
+  "reportUnusedCallResult": "none",
   "extraPaths": [
     ".",
     "lib",
