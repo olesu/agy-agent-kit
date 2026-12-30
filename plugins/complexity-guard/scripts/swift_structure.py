@@ -10,14 +10,14 @@ from complexity_models import FileMetrics, FunctionMetric, TypeMetric
 
 _TYPE_DECL_RE = re.compile(
     r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?\s+)*"
-    r"(?:(?:public|internal|private|fileprivate|open|final|indirect|nonisolated)\s+)*"
-    r"(struct|class|actor|enum|extension)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    + r"(?:(?:public|internal|private|fileprivate|open|final|indirect|nonisolated)\s+)*"
+    + r"(struct|class|actor|enum|extension)\s+([A-Za-z_][A-Za-z0-9_]*)"
 )
 _MEMBER_DECL_RE = re.compile(
     r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?\s+)*"
-    r"(?:(?:public|internal|private|fileprivate|open|override|static|class|final|"
-    r"mutating|nonmutating|nonisolated|required|convenience|async)\s+)*"
-    r"(?:func\s+[A-Za-z_][A-Za-z0-9_]*|init\??\s*[(<]|subscript\s*[(<])"
+    + r"(?:(?:public|internal|private|fileprivate|open|override|static|class|final|"
+    + r"mutating|nonmutating|nonisolated|required|convenience|async)\s+)*"
+    + r"(?:func\s+[A-Za-z_][A-Za-z0-9_]*|init\??\s*[(<]|subscript\s*[(<])"
 )
 
 

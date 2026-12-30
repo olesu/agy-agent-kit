@@ -23,8 +23,8 @@ PUBLIC_FUNC_DECL_RE = re.compile(r"^public\s+func\s+")
 LEADING_PUBLIC_RE = re.compile(r"^public\s+")
 PROTOCOL_DECL_RE = re.compile(
     r"^(?:(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?|"
-    r"public|internal|nonisolated)\s+)*"
-    r"protocol\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+    + r"public|internal|nonisolated)\s+)*"
+    + r"protocol\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 
 
@@ -35,7 +35,7 @@ class _DslScanState:
     current_dsl: str | None = None
     brace_depth: int = 0
     dsl_depth: int | None = None
-    methods: list[str] = field(default_factory=list)
+    methods: list[str] = field(default_factory=list[str])
 
 
 def _extract_test_entries(file_lines: list[str]) -> list[str]:

@@ -10,7 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from typing import Any
+from typing import Any, cast
 
 from complexity_models import FileMetrics, FunctionMetric
 from swift_structure import build_swift_file_metrics
@@ -22,7 +22,7 @@ DEFAULT_DEVELOPER_DIR = Path("/Applications/Xcode.app/Contents/Developer")
 _CC_REASON_RE = re.compile(r"currently complexity is (\d+)")
 _TYPE_DECL_RE = re.compile(
     r"^\s*(?:(?:public|internal|private|fileprivate|open|final|indirect|nonisolated)\s+)*"
-    r"(?:struct|class|enum|actor|extension)\s+([A-Za-z_][A-Za-z0-9_]*)"
+    + r"(?:struct|class|enum|actor|extension)\s+([A-Za-z_][A-Za-z0-9_]*)"
 )
 _FUNC_DECL_RE = re.compile(r"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)")
 _INIT_DECL_RE = re.compile(r"\binit\??\s*[(<]")
@@ -79,11 +79,12 @@ def _extract_symbol(lines: list[str], line_number: int) -> str:
     return f"{enclosing}.{short}" if enclosing else short
 
 
-def _entry_to_metric(entry: Any, lines: list[str]) -> FunctionMetric | None:
+def _entry_to_metric(entry: object, lines: list[str]) -> FunctionMetric | None:
     if not isinstance(entry, dict):
         return None
-    reason = entry.get("reason")
-    line_val = entry.get("line")
+    entry_map = cast(dict[str, Any], entry)
+    reason = entry_map.get("reason")
+    line_val = entry_map.get("line")
     if not isinstance(reason, str) or not isinstance(line_val, int):
         return None
     match = _CC_REASON_RE.search(reason)
@@ -105,7 +106,7 @@ def parse_swiftlint_output(raw_json: str, source: str) -> FileMetrics:
         raise ValueError("SwiftLint JSON output must be a list")
     lines = source.splitlines()
     metrics: list[FunctionMetric] = []
-    for entry in payload:
+    for entry in cast(list[object], payload):
         metric = _entry_to_metric(entry, lines)
         if metric is not None:
             metrics.append(metric)

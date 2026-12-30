@@ -8,8 +8,8 @@ import re
 
 TOP_LEVEL_TYPE_RE = re.compile(
     r"^(?:(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?|"
-    r"public|internal|open|final|nonisolated)\s+)*"
-    r"(protocol|struct|class|enum|actor)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+    + r"public|internal|open|final|nonisolated)\s+)*"
+    + r"(protocol|struct|class|enum|actor)\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
 ENUM_CASE_RE = re.compile(r"^case\s+(.+)$")
 NESTED_PUBLIC_ENUM_RE = re.compile(
@@ -22,7 +22,7 @@ SOURCE_LOC_PARAM_RE = re.compile(
 PROTOCOL_FUNC_RE = re.compile(r"^(?:nonisolated\s+)?func\s+")
 PUBLIC_FUNC_RE = re.compile(
     r"^(?:nonisolated\s+|static\s+|mutating\s+)*public\s+"
-    r"(?:nonisolated\s+|static\s+|mutating\s+)*func\s+"
+    + r"(?:nonisolated\s+|static\s+|mutating\s+)*func\s+"
 )
 PUBLIC_OR_NONISOLATED_FUNC_RE = re.compile(
     r"^(?:public|nonisolated\s+public)\s+func\s+"
@@ -36,7 +36,7 @@ class SwiftLexerState:
 
     block_comment: bool = False
     in_string: bool = False
-    interp_parens: list[int] = field(default_factory=list)
+    interp_parens: list[int] = field(default_factory=list[int])
 
 
 @dataclass

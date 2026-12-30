@@ -33,7 +33,7 @@ _PY_SUPPRESSION_PATTERNS = (
 
 _SWIFT_DISABLE_RE = re.compile(
     r"swiftlint:disable(?::(?:next|this|previous))?\s+[^\n]*\b"
-    r"(cyclomatic_complexity|nesting|function_body_length|all)\b"
+    + r"(cyclomatic_complexity|nesting|function_body_length|all)\b"
 )
 
 

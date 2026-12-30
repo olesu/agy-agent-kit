@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from fnmatch import fnmatchcase
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, cast
 
 from snapshot_python_source import (
     extract_python_sources_map,
@@ -26,7 +26,9 @@ def _norm_glob(raw: str) -> str:
 def _string_tuple(raw: object) -> tuple[str, ...]:
     if not isinstance(raw, list):
         return ()
-    return tuple(filter(None, (_norm_glob(item) for item in raw if isinstance(item, str))))
+    return tuple(
+        filter(None, (_norm_glob(item) for item in cast(list[object], raw) if isinstance(item, str)))
+    )
 
 
 def _merge_layer_mapping(
@@ -36,8 +38,9 @@ def _merge_layer_mapping(
 ) -> None:
     if not isinstance(raw_map, Mapping):
         return
-    for key in allowed_keys & raw_map.keys():
-        parsed = _string_tuple(raw_map[key])
+    layer_map = cast(Mapping[object, object], raw_map)
+    for key in allowed_keys & layer_map.keys():
+        parsed = _string_tuple(layer_map[key])
         if parsed:
             target[key] = tuple(dict.fromkeys((*target.get(key, ()), *parsed)))
 
@@ -54,8 +57,9 @@ def resolve_configured_source_globs(
         return None
     allowed = frozenset((*source_layers, "composition"))
     resolved: dict[str, tuple[str, ...]] = {}
-    _merge_layer_mapping(resolved, gate.get("layers"), allowed)
-    _merge_layer_mapping(resolved, gate.get("extra_layers"), allowed)
+    gate_map = cast(Mapping[str, object], gate)
+    _merge_layer_mapping(resolved, gate_map.get("layers"), allowed)
+    _merge_layer_mapping(resolved, gate_map.get("extra_layers"), allowed)
     return resolved or None
 
 

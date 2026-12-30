@@ -7,7 +7,7 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 import sys
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 sys.dont_write_bytecode = True
 
@@ -314,17 +314,10 @@ def _run_save_workshop_doc(
     if err is not None:
         return _tool_result(err, is_error=True)
 
-    raw_layers = arguments.get("required_layers")
-    required_layers: list[str] | None = None
-    if raw_layers is not None:
-        if not isinstance(raw_layers, list) or not all(
-            isinstance(item, str) for item in raw_layers
-        ):
-            return _tool_result(
-                "Argument 'required_layers' must be an array of strings.",
-                is_error=True,
-            )
-        required_layers = raw_layers
+    raw_layers, err = _optional_string_list(arguments, "required_layers")
+    if err is not None:
+        return _tool_result(err, is_error=True)
+    required_layers = raw_layers
 
     overwrite = arguments.get("overwrite", False)
     dry_run = arguments.get("dry_run", False)
@@ -419,9 +412,9 @@ def _optional_string_list(
     raw = arguments.get(key)
     if raw is None:
         return None, None
-    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+    if not isinstance(raw, list) or not all(isinstance(i, str) for i in cast(list[object], raw)):
         return None, f"Argument '{key}' must be an array of strings."
-    return list(raw), None
+    return list(cast(list[str], raw)), None
 
 
 def _run_check_layer_diff(
@@ -520,33 +513,26 @@ def handle_message(
     if not isinstance(msg, dict):
         return _jsonrpc_error(None, -32600, "Invalid Request")
 
-    if "id" not in msg:
+    msg_map = cast(dict[str, Any], msg)
+    if "id" not in msg_map:
         return None
 
-    req_id = msg["id"]
-    method = msg.get("method")
+    req_id = msg_map["id"]
+    method = msg_map.get("method")
     if not isinstance(method, str):
         return _jsonrpc_error(req_id, -32600, "Invalid Request")
 
-    params = msg.get("params")
+    params = msg_map.get("params")
     if params is None:
         params = {}
     if not isinstance(params, dict):
         return _jsonrpc_error(req_id, -32602, "Invalid params")
 
+    params_map = cast(dict[str, Any], params)
     if method == "initialize":
-        pv = params.get("protocolVersion")
-        protocol_version = (
-            pv if isinstance(pv, str) and pv else DEFAULT_PROTOCOL_VERSION
-        )
-        return _jsonrpc_result(
-            req_id,
-            {
-                "protocolVersion": protocol_version,
-                "capabilities": {"tools": {}},
-                "serverInfo": SERVER_INFO,
-            },
-        )
+        pv = params_map.get("protocolVersion")
+        protocol_version = pv if isinstance(pv, str) and pv else DEFAULT_PROTOCOL_VERSION
+        return _jsonrpc_result(req_id, {"protocolVersion": protocol_version, "capabilities": {"tools": {}}, "serverInfo": SERVER_INFO})
 
     if method == "ping":
         return _jsonrpc_result(req_id, {})
@@ -555,25 +541,16 @@ def handle_message(
         return _jsonrpc_result(req_id, {"tools": TOOL_DEFINITIONS})
 
     if method == "tools/call":
-        tool_name = params.get("name")
+        tool_name = params_map.get("name")
         if not isinstance(tool_name, str) or tool_name not in VALID_TOOL_NAMES:
             return _jsonrpc_error(req_id, -32602, f"Unknown tool: {tool_name}")
 
-        arguments = params.get("arguments")
+        arguments = params_map.get("arguments")
         if arguments is None:
             arguments = {}
         if not isinstance(arguments, dict):
-            return _jsonrpc_error(
-                req_id, -32602, "Tool 'arguments' must be an object."
-            )
-
-        result = _call_tool(
-            tool_name,
-            arguments,
-            drive_glob=drive_glob,
-            git_runner=git_runner,
-            lint_runner=lint_runner,
-        )
+            return _jsonrpc_error(req_id, -32602, "Tool 'arguments' must be an object.")
+        result = _call_tool(tool_name, cast(dict[str, Any], arguments), drive_glob=drive_glob, git_runner=git_runner, lint_runner=lint_runner)
         return _jsonrpc_result(req_id, result)
 
     return _jsonrpc_error(req_id, -32601, f"Method not found: {method}")

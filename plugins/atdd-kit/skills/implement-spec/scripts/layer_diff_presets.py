@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 VALID_GATE_PROFILES: tuple[str, ...] = (
@@ -57,7 +57,7 @@ def _validate_profile(raw: object, label: str) -> str:
     if profile not in VALID_GATE_PROFILES:
         raise ValueError(
             f"Unsupported profile '{profile}' in '{label}'; "
-            f"expected one of {VALID_GATE_PROFILES}."
+            + f"expected one of {VALID_GATE_PROFILES}."
         )
     return profile
 
@@ -65,8 +65,10 @@ def _validate_profile(raw: object, label: str) -> str:
 def resolve_gate_profile(repo_config: Mapping[str, Any]) -> str:
     """Resolve the active Layer-Diff Gate profile from repo config."""
     raw_gate = repo_config.get("layer_diff_gate")
-    if isinstance(raw_gate, Mapping) and raw_gate.get("profile") is not None:
-        return _validate_profile(raw_gate["profile"], "layer_diff_gate.profile")
+    if isinstance(raw_gate, Mapping):
+        gate_map = cast(Mapping[str, Any], raw_gate)
+        if gate_map.get("profile") is not None:
+            return _validate_profile(gate_map["profile"], "layer_diff_gate.profile")
     raw_snapshot = repo_config.get("snapshot_profile")
     if raw_snapshot is not None:
         return _validate_profile(raw_snapshot, "snapshot_profile")

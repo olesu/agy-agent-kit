@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 import re
-from typing import Any
+from typing import Any, cast
 
 from layer_diff_presets import (
     DEFAULT_PROTECTED_EXTRA,
@@ -89,7 +89,7 @@ class GateConfig:
     protected_paths: tuple[str, ...]
 
 
-def normalize_mode(raw: str) -> str:
+def normalize_mode(raw: object) -> str:
     """Normalize a work-item mode string into one of VALID_MODES."""
     if not isinstance(raw, str):
         raise ValueError(f"Mode must be a string, got {type(raw).__name__}")
@@ -135,7 +135,7 @@ def default_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
 
 def _is_non_empty_string_list(raw: Any) -> bool:
     return isinstance(raw, list) and all(
-        isinstance(item, str) and item.strip() for item in raw
+        isinstance(item, str) and item.strip() for item in cast(list[object], raw)
     )
 
 
@@ -156,7 +156,7 @@ def _parse_layer_map(raw_layers: Any, label: str) -> dict[str, tuple[str, ...]]:
     if not isinstance(raw_layers, dict):
         raise ValueError(f"'{label}' must be a JSON object.")
     parsed_layers: dict[str, tuple[str, ...]] = {}
-    for layer_name, patterns in raw_layers.items():
+    for layer_name, patterns in cast(dict[object, Any], raw_layers).items():
         if not isinstance(layer_name, str) or not layer_name.strip():
             raise ValueError(f"Layer names in '{label}' must be non-empty strings.")
         parsed_layers[layer_name.strip()] = _validate_string_list(
@@ -232,7 +232,7 @@ def _resolve_modes(
     raw_modes = raw_gate["modes"]
     if not isinstance(raw_modes, dict):
         raise ValueError("'layer_diff_gate.modes' must be a JSON object.")
-    for mode_key, layer_list in raw_modes.items():
+    for mode_key, layer_list in cast(dict[object, Any], raw_modes).items():
         norm_mode, resolved_names = _parse_mode_entry(mode_key, layer_list, layers)
         modes[norm_mode] = resolved_names
     return modes
@@ -249,9 +249,10 @@ def resolve_gate_config(repo_config: Mapping[str, Any] | None = None) -> GateCon
     defaults = default_gate_config(cfg)
     if raw_gate is None:
         return defaults
-    layers, custom_layers_provided = _resolve_layers(raw_gate, defaults.layers)
-    protected_paths = _resolve_protected_paths(raw_gate, defaults.protected_paths)
-    modes = _resolve_modes(raw_gate, layers, custom_layers_provided)
+    gate_map = cast(dict[str, Any], raw_gate)
+    layers, custom_layers_provided = _resolve_layers(gate_map, defaults.layers)
+    protected_paths = _resolve_protected_paths(gate_map, defaults.protected_paths)
+    modes = _resolve_modes(gate_map, layers, custom_layers_provided)
     return GateConfig(layers=layers, modes=modes, protected_paths=protected_paths)
 
 

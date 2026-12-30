@@ -1,6 +1,8 @@
 {
   "typeCheckingMode": "standard",
   "strict": [
+    "plugins/atdd-kit",
+    "plugins/complexity-guard",
     "plugins/static-guard",
     "tests/test_static_guard_atdd.py"
   ],

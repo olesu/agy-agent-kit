@@ -10,7 +10,7 @@ import io
 from pathlib import Path
 import re
 import sys
-from typing import Any
+from typing import Any, cast
 
 sys.dont_write_bytecode = True
 
@@ -167,7 +167,7 @@ def _effective_required_layers(
         return [item.strip() for item in cli_layers if item.strip()]
     raw = config.get("required_layers", [])
     if isinstance(raw, list):
-        return [item.strip() for item in raw if isinstance(item, str) and item.strip()]
+        return [i.strip() for i in cast(list[object], raw) if isinstance(i, str) and i.strip()]
     return []
 
 

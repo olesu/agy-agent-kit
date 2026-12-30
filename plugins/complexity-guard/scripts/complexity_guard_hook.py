@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 sys.dont_write_bytecode = True
 
@@ -181,7 +181,7 @@ def _resolve_post_tool_target(payload: Mapping[str, Any]) -> tuple[Path, Path] |
     if not isinstance(tool_call, Mapping):
         return None
     cwd = opt_str(payload.get("cwd"))
-    file_path = extract_edited_path(tool_call, cwd)
+    file_path = extract_edited_path(cast(Mapping[str, Any], tool_call), cwd)
     if file_path is None or not _is_supported_file(file_path):
         return None
     workspace_root = find_matching_workspace(
@@ -258,8 +258,7 @@ def handle_stop(
     return {
         "decision": "continue",
         "reason": (
-            "Complexity violations remain in edited file(s). "
-            "Simplify them before finishing:\n\n" + "\n\n".join(blocks)
+            "Complexity violations remain in edited file(s). " + "Simplify them before finishing:\n\n" + "\n\n".join(blocks)
         ),
     }
 
@@ -287,7 +286,7 @@ def _run_hook_stdin(stdin: TextIO, stdout: TextIO) -> int:
         except json.JSONDecodeError:
             payload = None
         if isinstance(payload, dict):
-            result = handle_hook_event(payload)
+            result = handle_hook_event(cast(dict[str, Any], payload))
     stdout.write(json.dumps(result) + "\n")
     return 0
 

@@ -20,7 +20,7 @@ class _GherkinScanState:
     feature_title: str | None = None
     in_docstring: bool = False
     under_rule: bool = False
-    entries: list[str] = field(default_factory=list)
+    entries: list[str] = field(default_factory=list[str])
 
 
 def _is_visible_feature_file(path: Path, base_dir: Path) -> bool:

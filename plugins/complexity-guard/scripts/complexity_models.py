@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import PurePosixPath
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 
 Language = Literal["python", "swift"]
@@ -219,13 +219,14 @@ def _parse_globs(raw: Mapping[str, Any], default: tuple[str, ...]) -> tuple[str,
     if "test_path_globs" not in raw:
         return default
     val = raw["test_path_globs"]
-    if not isinstance(val, list) or not all(
-        isinstance(p, str) and p.strip() for p in val
-    ):
-        raise ValueError(
-            "complexity_guard.test_path_globs must be a list of non-empty strings"
-        )
-    return tuple(p.strip() for p in val)
+    if not isinstance(val, list):
+        raise ValueError("complexity_guard.test_path_globs must be a list of non-empty strings")
+    cleaned: list[str] = []
+    for entry in cast(list[object], val):
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError("complexity_guard.test_path_globs must be a list of non-empty strings")
+        cleaned.append(entry.strip())
+    return tuple(cleaned)
 
 
 def load_policy(repo_config: Mapping[str, Any]) -> ComplexityPolicy:
@@ -237,16 +238,17 @@ def load_policy(repo_config: Mapping[str, Any]) -> ComplexityPolicy:
     if not isinstance(raw, Mapping):
         raise ValueError("complexity_guard config must be a JSON object")
 
+    raw_map = cast(Mapping[str, Any], raw)
     int_kwargs = {
-        key: _parse_int(raw, key, getattr(defaults, key))
+        key: _parse_int(raw_map, key, getattr(defaults, key))
         for key in _INT_POLICY_FIELDS
     }
     return ComplexityPolicy(
-        enabled=_parse_bool(raw, "enabled", defaults.enabled),
+        enabled=_parse_bool(raw_map, "enabled", defaults.enabled),
         block_inline_disables=_parse_bool(
-            raw, "block_inline_disables", defaults.block_inline_disables
+            raw_map, "block_inline_disables", defaults.block_inline_disables
         ),
-        test_path_globs=_parse_globs(raw, defaults.test_path_globs),
+        test_path_globs=_parse_globs(raw_map, defaults.test_path_globs),
         **int_kwargs,
     )
 

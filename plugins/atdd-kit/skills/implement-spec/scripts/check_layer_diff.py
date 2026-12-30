@@ -159,13 +159,13 @@ def evaluate_layer_diff(
     allow_patterns = tuple(
         normalize_rel_path(item)
         for item in (allow_protected or [])
-        if isinstance(item, str) and item.strip()
+        if item.strip()
     )
     unique_files = sorted(
         {
             normalize_rel_path(path)
             for path in files
-            if isinstance(path, str) and normalize_rel_path(path)
+            if normalize_rel_path(path)
         }
     )
 

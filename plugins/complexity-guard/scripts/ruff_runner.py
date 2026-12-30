@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, cast
 
 from complexity_models import Violation
 
@@ -60,7 +60,13 @@ def _run_ruff_json(
         data = json.loads(stdout)
     except json.JSONDecodeError:
         return []
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return []
+    return _filter_dict_entries(cast(list[object], data))
+
+
+def _filter_dict_entries(entries: list[object]) -> list[dict[str, Any]]:
+    return [cast(dict[str, Any], item) for item in entries if isinstance(item, dict)]
 
 
 def _diag_key(entry: dict[str, Any]) -> tuple[str, str]:
@@ -71,8 +77,10 @@ def _diag_key(entry: dict[str, Any]) -> tuple[str, str]:
 
 def _diag_line(entry: dict[str, Any]) -> int:
     loc = entry.get("location")
-    if isinstance(loc, dict) and isinstance(loc.get("row"), int):
-        return loc["row"]
+    if isinstance(loc, dict):
+        row = cast(dict[str, Any], loc).get("row")
+        if isinstance(row, int):
+            return row
     return 1
 
 

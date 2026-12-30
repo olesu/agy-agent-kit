@@ -6,7 +6,7 @@ import ast
 from collections.abc import Mapping
 import copy
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 DEFAULT_PYTHON_SOURCE_LAYERS: tuple[str, ...] = ("domain", "adapters", "ui")
 _UPPERCASE_LAYER_NAMES: dict[str, str] = {
@@ -159,13 +159,13 @@ def _validate_layer_entry(entry: object) -> str:
     if not isinstance(entry, str):
         raise ValueError(
             "Invalid 'source_layers' in .agents/project.json: "
-            "each entry must be a non-empty string."
+            + "each entry must be a non-empty string."
         )
     cleaned = entry.strip().strip("/")
     if not cleaned:
         raise ValueError(
             "Invalid 'source_layers' in .agents/project.json: "
-            "layer names must not be empty."
+            + "layer names must not be empty."
         )
     return cleaned
 
@@ -180,9 +180,9 @@ def resolve_source_layers(
     if not isinstance(raw_layers, list) or not raw_layers:
         raise ValueError(
             "Invalid 'source_layers' in .agents/project.json: "
-            "must be a non-empty array of strings."
+            + "must be a non-empty array of strings."
         )
-    return tuple(_validate_layer_entry(item) for item in raw_layers)
+    return tuple(_validate_layer_entry(item) for item in cast(list[object], raw_layers))
 
 
 def _format_layer_heading(layer: str) -> str:
