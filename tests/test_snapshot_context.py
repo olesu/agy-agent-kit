@@ -21,8 +21,8 @@ class SnapshotContextTests(unittest.TestCase):
             specs_dir.mkdir(parents=True)
             (specs_dir / "SampleSpecs.swift").write_text(
                 'import Testing\n\n@Suite("Story 1.1: Sample")\nstruct SampleSpecs {\n'
-                '    @Test("Customer views credit")\n'
-                "    func viewsCredit() async {}\n}\n",
+                + '    @Test("Customer views credit")\n'
+                + "    func viewsCredit() async {}\n}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_specs(root)
@@ -39,16 +39,16 @@ class SnapshotContextTests(unittest.TestCase):
             dsl_dir.mkdir(parents=True)
             (dsl_dir / "CustomerDSL.swift").write_text(
                 "public struct CustomerDSL: Sendable {\n"
-                "    public func opensDashboard() -> ScenarioStep {\n"
-                "        ScenarioStep {}\n"
-                "    }\n\n"
-                "    public func assertDisplayedCredit(\n"
-                "        _ expected: String,\n"
-                "        sourceLocation: SourceLocation = #_sourceLocation\n"
-                "    ) -> ScenarioStep {\n"
-                "        ScenarioStep {}\n"
-                "    }\n"
-                "}\n",
+                + "    public func opensDashboard() -> ScenarioStep {\n"
+                + "        ScenarioStep {}\n"
+                + "    }\n\n"
+                + "    public func assertDisplayedCredit(\n"
+                + "        _ expected: String,\n"
+                + "        sourceLocation: SourceLocation = #_sourceLocation\n"
+                + "    ) -> ScenarioStep {\n"
+                + "        ScenarioStep {}\n"
+                + "    }\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_dsl_surface(root)
@@ -67,8 +67,8 @@ class SnapshotContextTests(unittest.TestCase):
             driver_dir.mkdir(parents=True)
             (driver_dir / "DriverProtocols.swift").write_text(
                 "@MainActor\npublic protocol BankDriver: AnyObject {\n"
-                "    func setupStandardAccounts()\n"
-                "}\n",
+                + "    func setupStandardAccounts()\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_driver_protocols(root)
@@ -87,22 +87,22 @@ class SnapshotContextTests(unittest.TestCase):
             hidden_dir.mkdir(parents=True)
             (driver_dir / "AppDriver.swift").write_text(
                 "public protocol AppDriver {\n"
-                "    func launch()\n"
-                "}\n",
+                + "    func launch()\n"
+                + "}\n",
                 encoding="utf-8",
             )
             (nested_dir / "AuthDriver.swift").write_text(
                 "protocol AuthDriver: Sendable {\n"
-                "    func signIn(\n"
-                "        user: String\n"
-                "    ) async\n"
-                "}\n",
+                + "    func signIn(\n"
+                + "        user: String\n"
+                + "    ) async\n"
+                + "}\n",
                 encoding="utf-8",
             )
             (hidden_dir / "HiddenDriver.swift").write_text(
                 "public protocol HiddenDriver {\n"
-                "    func ignoreMe()\n"
-                "}\n",
+                + "    func ignoreMe()\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_driver_protocols(root)
@@ -124,14 +124,14 @@ class SnapshotContextTests(unittest.TestCase):
             driver_dir.mkdir(parents=True)
             (driver_dir / "ConcreteDriver.swift").write_text(
                 "public final class ConcreteDriver {\n"
-                "    public func run() {}\n"
-                "}\n",
+                + "    public func run() {}\n"
+                + "}\n",
                 encoding="utf-8",
             )
             (driver_dir / "RealProtocol.swift").write_text(
                 "public protocol RealProtocol {\n"
-                "    func start()\n"
-                "}\n",
+                + "    func start()\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_driver_protocols(root)
@@ -147,19 +147,19 @@ class SnapshotContextTests(unittest.TestCase):
             driver_dir.mkdir(parents=True)
             (driver_dir / "MixedDriver.swift").write_text(
                 "// public protocol CommentedOut { func skip() }\n"
-                "private protocol PrivateDriver {\n"
-                "    func secret()\n"
-                "}\n"
-                "fileprivate protocol FilePrivateDriver {\n"
-                "    func local()\n"
-                "}\n"
-                'let sample = "public protocol InString { func nope() }"\n'
-                "/* public protocol InBlock {\n"
-                "    func hidden()\n"
-                "} */\n"
-                "public protocol VisibleDriver {\n"
-                "    func open()\n"
-                "}\n",
+                + "private protocol PrivateDriver {\n"
+                + "    func secret()\n"
+                + "}\n"
+                + "fileprivate protocol FilePrivateDriver {\n"
+                + "    func local()\n"
+                + "}\n"
+                + 'let sample = "public protocol InString { func nope() }"\n'
+                + "/* public protocol InBlock {\n"
+                + "    func hidden()\n"
+                + "} */\n"
+                + "public protocol VisibleDriver {\n"
+                + "    func open()\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_driver_protocols(root)
@@ -200,23 +200,23 @@ class SnapshotContextTests(unittest.TestCase):
 
             (domain_dir / "MyService.swift").write_text(
                 "nonisolated public enum MyError: Error {\n"
-                "    case unavailable\n"
-                "    public var description: String {\n"
-                "        switch self {\n"
-                "        case .unavailable:\n"
-                '            return "bad {not a brace}"\n'
-                "        }\n"
-                "    }\n"
-                "}\n\n"
-                "public struct MyService: Sendable {\n"
-                "    nonisolated public func run() async throws {}\n"
-                "}\n",
+                + "    case unavailable\n"
+                + "    public var description: String {\n"
+                + "        switch self {\n"
+                + "        case .unavailable:\n"
+                + '            return "bad {not a brace}"\n'
+                + "        }\n"
+                + "    }\n"
+                + "}\n\n"
+                + "public struct MyService: Sendable {\n"
+                + "    nonisolated public func run() async throws {}\n"
+                + "}\n",
                 encoding="utf-8",
             )
             (adapters_dir / "MyAdapter.swift").write_text(
                 "private struct SecretDTO: Decodable {\n"
-                "    let raw: String\n"
-                "}\n",
+                + "    let raw: String\n"
+                + "}\n",
                 encoding="utf-8",
             )
             lines = snapshot_context.extract_sources_map(root)
@@ -296,12 +296,12 @@ class SnapshotContextTests(unittest.TestCase):
 
             (root / "Tests" / "Specs" / "Sub" / "NestedSpecs.swift").write_text(
                 '@Suite("Nested")\nstruct NestedSpecs {\n'
-                '    @Test("Nested works")\n    func nestedWorks() {}\n}\n',
+                + '    @Test("Nested works")\n    func nestedWorks() {}\n}\n',
                 encoding="utf-8",
             )
             (root / "Tests" / "Dsl" / "Sub" / "NestedDSL.swift").write_text(
                 "public struct NestedDSL {\n"
-                "    public func doNested() {}\n}\n",
+                + "    public func doNested() {}\n}\n",
                 encoding="utf-8",
             )
             (root / "Sources" / "Domain" / "Sub" / "DomainItem.swift").write_text(

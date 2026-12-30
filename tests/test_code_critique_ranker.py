@@ -141,9 +141,12 @@ class RankCandidatesTests(unittest.TestCase):
                 ]
             )
             _ = (src / "messy.py").write_text(messy, encoding="utf-8")
+            def _messy_git(_args: list[str], _cwd: Path) -> tuple[int, str, str]:
+                return (0, "src/messy.py\nsrc/messy.py\n", "")
+
             items = ranker.scan_repository(
                 repo,
-                git_runner=lambda _args, _cwd: (0, "src/messy.py\nsrc/messy.py\n", ""),
+                git_runner=_messy_git,
             )
             hotspots, cleanest = ranker.rank_candidates(items, top=2)
             self.assertEqual(hotspots[0].path, "src/messy.py")
@@ -158,10 +161,13 @@ class RankCandidatesTests(unittest.TestCase):
             repo = Path(tmp)
             _ = (repo / "mod.py").write_text("def a() -> int:\n    return 1\n", encoding="utf-8")
             buf = io.StringIO()
+            def _empty_git(_args: list[str], _cwd: Path) -> tuple[int, str, str]:
+                return (0, "", "")
+
             with contextlib.redirect_stdout(buf):
                 code = ranker.main(
                     ["--repo", str(repo), "--json"],
-                    git_runner=lambda _args, _cwd: (0, "", ""),
+                    git_runner=_empty_git,
                 )
             self.assertEqual(code, 0)
             payload = cast(dict[str, object], json.loads(buf.getvalue()))

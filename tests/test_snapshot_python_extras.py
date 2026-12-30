@@ -108,12 +108,12 @@ class SnapshotPythonExtrasTests(unittest.TestCase):
             _write_file(
                 root / "tests" / "steps" / "test_sync.py",
                 "from pytest_bdd import given, parsers, then, when\n\n"
-                '@given(parsers.parse(\'a dotfile "{name}"\'))\n'
-                "def step_given(name: str) -> None: pass\n\n"
-                '@when("the user syncs")\n'
-                "def step_when() -> None: pass\n\n"
-                '@then(name=\'status is "{state}"\')\n'
-                "def step_then(state: str) -> None: pass\n",
+                + '@given(parsers.parse(\'a dotfile "{name}"\'))\n'
+                + "def step_given(name: str) -> None: pass\n\n"
+                + '@when("the user syncs")\n'
+                + "def step_when() -> None: pass\n\n"
+                + '@then(name=\'status is "{state}"\')\n'
+                + "def step_then(state: str) -> None: pass\n",
             )
             lines = snapshot_python_extras.extract_python_steps(root)
 

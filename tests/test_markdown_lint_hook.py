@@ -356,11 +356,11 @@ class MarkdownLintHookTests(unittest.TestCase):
             fake_bin = fake_bin_dir / "markdownlint-cli2"
             fake_bin.write_text(
                 "#!/bin/sh\n"
-                'if grep -q "LINT_FAIL" "$1"; then\n'
-                '  echo "$1:1:1 error MD013/line-length Line length [Expected: 80]" >&2\n'
-                "  exit 1\n"
-                "fi\n"
-                "exit 0\n",
+                + 'if grep -q "LINT_FAIL" "$1"; then\n'
+                + '  echo "$1:1:1 error MD013/line-length Line length [Expected: 80]" >&2\n'
+                + "  exit 1\n"
+                + "fi\n"
+                + "exit 0\n",
                 encoding="utf-8",
             )
             fake_bin.chmod(0o755)

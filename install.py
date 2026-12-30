@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 import unittest
 
 
@@ -62,13 +62,13 @@ class AgyPluginCli:
             return None
 
         installed: set[str] = set()
-        for entry in data:
+        for entry in cast(list[object], data):
             if not isinstance(entry, dict):
                 continue
-            path_val = entry.get("path")
+            path_val = cast(dict[str, Any], entry).get("path")
             if isinstance(path_val, str) and path_val:
                 installed.add(Path(path_val).name)
-            name_val = entry.get("name")
+            name_val = cast(dict[str, Any], entry).get("name")
             if isinstance(name_val, str) and name_val:
                 installed.add(name_val)
         return installed
@@ -236,7 +236,7 @@ def _read_marker(dest_dir: Path) -> dict[str, object] | None:
         data = json.loads(marker_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
-    return data if isinstance(data, dict) else None
+    return cast(dict[str, object], data) if isinstance(data, dict) else None
 
 
 def _manifest_path(gemini_dir: Path) -> Path:
@@ -251,12 +251,12 @@ def _read_manifest(gemini_dir: Path) -> dict[str, object]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast(dict[str, object], data) if isinstance(data, dict) else {}
 
 
 def _write_manifest(gemini_dir: Path, data: dict[str, object]) -> None:
     path = _manifest_path(gemini_dir)
-    cleaned = {
+    cleaned: dict[str, object] = {
         key: value
         for key, value in data.items()
         if not (isinstance(value, dict) and not value)
@@ -328,12 +328,12 @@ def _get_managed_file_entry(
     entries = manifest.get(_manifest_section(target))
     if not isinstance(entries, dict):
         return None
-    entry = entries.get(target.destination.name)
+    entry = cast(dict[str, object], entries).get(target.destination.name)
     if not isinstance(entry, dict):
         return None
-    src = entry.get("source")
+    src = cast(dict[str, object], entry).get("source")
     if isinstance(src, str) and _is_inside_repo(Path(src), repo_root):
-        return entry
+        return cast(dict[str, object], entry)
     return None
 
 
@@ -356,7 +356,7 @@ def _pop_managed_file_entry(
 ) -> bool:
     entries = manifest.get(_manifest_section(target))
     if isinstance(entries, dict) and target.destination.name in entries:
-        entries.pop(target.destination.name, None)
+        cast(dict[str, object], entries).pop(target.destination.name, None)
         return True
     return False
 

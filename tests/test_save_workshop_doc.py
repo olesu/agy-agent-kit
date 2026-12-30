@@ -143,12 +143,15 @@ class SaveWorkshopDocTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            def _ok_lint(_path: Path) -> tuple[int, str]:
+                return (0, "")
+
             # Missing Domain/ fails via repo config
             _, missing_layer_errors = save_workshop_doc.save_workshop_doc(
                 slug="refresh-credit",
                 content=SAMPLE_WORKSHOP_GENERIC,
                 repo_root=repo,
-                lint_runner=lambda _: (0, ""),
+                lint_runner=_ok_lint,
             )
             self.assertTrue(any("Domain/" in err for err in missing_layer_errors))
 
@@ -157,7 +160,7 @@ class SaveWorkshopDocTests(unittest.TestCase):
                 slug="refresh-credit",
                 content=SAMPLE_WORKSHOP_WITH_DOMAIN,
                 repo_root=repo,
-                lint_runner=lambda _: (0, ""),
+                lint_runner=_ok_lint,
             )
             self.assertEqual(errors, [])
             assert target is not None
@@ -193,12 +196,15 @@ class SaveWorkshopDocTests(unittest.TestCase):
             self.assertIn("Dry run:", stdout.getvalue())
             self.assertIn("URI: file://", stdout.getvalue())
 
+            def _fail_lint(_path: Path) -> tuple[int, str]:
+                return (1, "MD012 multiple blanks")
+
             _, lint_errors = save_workshop_doc.save_workshop_doc(
                 slug="refresh-credit",
                 content=SAMPLE_WORKSHOP_GENERIC,
                 repo_root=repo,
                 drive_dir=drive,
-                lint_runner=lambda _: (1, "MD012 multiple blanks"),
+                lint_runner=_fail_lint,
             )
             self.assertEqual(len(lint_errors), 1)
             self.assertIn("markdownlint-cli2 failed", lint_errors[0])

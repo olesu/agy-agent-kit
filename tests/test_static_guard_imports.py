@@ -72,7 +72,7 @@ class ImportBoundaryPolicyTests(unittest.TestCase):
         self.assertEqual(policy.import_boundaries[0].name, "rule-0")
 
     def test_invalid_import_boundaries_schemas_raise_value_error(self) -> None:
-        bad_configs = [
+        bad_configs: list[dict[str, object]] = [
             {"import_boundaries": {}},
             {"import_boundaries": ["not-a-dict"]},
             {"import_boundaries": [{"files": [], "forbid": ["pkg"]}]},

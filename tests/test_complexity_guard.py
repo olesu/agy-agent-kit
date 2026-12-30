@@ -340,15 +340,11 @@ class HookLifecycleTests(unittest.TestCase):
             py = ws / "app.py"
             py.write_text("x = 1\n", encoding="utf-8")
             calls: list[Path] = []
-            checker = lambda p, _w: (calls.append(p), _make_clean())[1]  # noqa: E731
             self.assertEqual(
-                hook.handle_hook_event(_post_tool_payload(ws, art, txt), check_file_fn=checker), {}
+                hook.handle_hook_event(_post_tool_payload(ws, art, txt), check_file_fn=lambda p, _w: (calls.append(p), _make_clean())[1]), {}
             )
             self.assertEqual(
-                hook.handle_hook_event(
-                    _post_tool_payload(ws, art, py, error="boom"), check_file_fn=checker
-                ),
-                {},
+                hook.handle_hook_event(_post_tool_payload(ws, art, py, error="boom"), check_file_fn=lambda p, _w: (calls.append(p), _make_clean())[1]), {}
             )
             self.assertEqual(calls, [])
 
@@ -359,13 +355,12 @@ class HookLifecycleTests(unittest.TestCase):
             art_py.write_text("x = 1\n", encoding="utf-8")
             ext_py = Path(tmp) / "outside.py"
             ext_py.write_text("x = 1\n", encoding="utf-8")
-            checker = lambda _p, _w: _make_violation()  # noqa: E731
             self.assertEqual(
-                hook.handle_hook_event(_post_tool_payload(ws, art, art_py), check_file_fn=checker),
+                hook.handle_hook_event(_post_tool_payload(ws, art, art_py), check_file_fn=lambda _p, _w: _make_violation()),
                 {},
             )
             self.assertEqual(
-                hook.handle_hook_event(_post_tool_payload(ws, art, ext_py), check_file_fn=checker),
+                hook.handle_hook_event(_post_tool_payload(ws, art, ext_py), check_file_fn=lambda _p, _w: _make_violation()),
                 {},
             )
 
@@ -410,14 +405,13 @@ class HookLifecycleTests(unittest.TestCase):
                 _post_tool_payload(ws, art, py),
                 check_file_fn=lambda _p, _w: _make_violation(),
             )
-            checker = lambda _p, _w: _make_violation()  # noqa: E731
             self.assertEqual(
-                hook.handle_hook_event(_stop_payload(art, reason="USER_CANCELED"), check_file_fn=checker),
+                hook.handle_hook_event(_stop_payload(art, reason="USER_CANCELED"), check_file_fn=lambda _p, _w: _make_violation()),
                 {},
             )
             self.assertEqual(
                 hook.handle_hook_event(
-                    _stop_payload(art, continuation_active=True), check_file_fn=checker
+                    _stop_payload(art, continuation_active=True), check_file_fn=lambda _p, _w: _make_violation()
                 ),
                 {},
             )

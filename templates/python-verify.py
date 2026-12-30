@@ -13,15 +13,14 @@ import re
 import shutil
 import subprocess
 import sys
+from typing import cast
 
 sys.dont_write_bytecode = True
 
 CommandRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 WhichFn = Callable[[str], str | None]
 
-_PROJECT_PATH_KEYS: tuple[str, ...] = (
-    "specs_dir", "dsl_dir", "driver_dir", "steps_dir", "doubles_dir", "sources_dir", "e2e_dir",
-)
+_PROJECT_PATH_KEYS: tuple[str, ...] = ("specs_dir", "dsl_dir", "driver_dir", "steps_dir", "doubles_dir", "sources_dir", "e2e_dir")
 _PLUGIN_ROOT = Path.home() / ".gemini" / "config" / "plugins"
 _DEFAULT_LAYER_DIFF_GATE = _PLUGIN_ROOT / "atdd-kit/skills/implement-spec/scripts/check_layer_diff.py"
 _DEFAULT_COMPLEXITY_GUARD = _PLUGIN_ROOT / "complexity-guard/scripts/complexity_guard_hook.py"
@@ -149,7 +148,7 @@ def verify_project_paths(repo_root: Path) -> int:
         print(f"ERROR: {project_json} must be a JSON object", file=sys.stderr)
         return 1
     for key in _PROJECT_PATH_KEYS:
-        raw = data.get(key)
+        raw = cast(Mapping[str, object], data).get(key)
         if isinstance(raw, str) and raw.strip() and not (repo_root / raw.strip()).is_dir():
             print(f"ERROR: .agents/project.json {key} '{raw}' does not exist", file=sys.stderr)
             return 1

@@ -194,7 +194,6 @@ class AtddMcpServerTests(unittest.TestCase):
                         },
                     },
                 },
-                lint_runner=lambda _path: (0, ""),
             )
             assert save_resp is not None
             self.assertFalse(save_resp["result"]["isError"])

@@ -159,7 +159,11 @@ class AgentKitCommonTests(unittest.TestCase):
             fake_bin.write_text("#!/bin/sh\n", encoding="utf-8")
             fake_bin.chmod(0o755)
             orig_which = common.shutil.which
-            common.shutil.which = lambda _name: None
+
+            def _no_which(*_args: object, **_kwargs: object) -> None:
+                return None
+
+            common.shutil.which = _no_which
             try:
                 self.assertEqual(
                     common.resolve_markdownlint_binary(fake_bin), str(fake_bin)

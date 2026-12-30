@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import contextlib
 import importlib.util
 import io
@@ -40,11 +40,24 @@ def _completed(
     return subprocess.CompletedProcess(list(cmd), code, stdout, stderr)
 
 
+def _fake_which(name: str) -> str:
+    return f"/bin/{name}"
+
+
+def _const_runner(
+    *, code: int = 0, stdout: str = "", stderr: str = ""
+) -> Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]:
+    def _run(cmd: Sequence[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        return _completed(cmd, code=code, stdout=stdout, stderr=stderr)
+
+    return _run
+
+
 def _step_map(repo_root: Path, *, verbose: bool = False) -> dict[str, list[str]]:
     steps = verify.build_steps(
         repo_root,
         verbose=verbose,
-        which=lambda name: f"/bin/{name}",
+        which=_fake_which,
         python_exe="/bin/python3",
     )
     return dict(steps)
@@ -59,7 +72,7 @@ class VerifyScriptTests(unittest.TestCase):
                 "Sample check",
                 ["echo", "hi"],
                 verbose=False,
-                runner=lambda cmd, _cwd: _completed(cmd, stdout="noisy details\n"),
+                runner=_const_runner(stdout="noisy details\n"),
             )
         self.assertEqual(proc.returncode, 0)
         self.assertEqual(stdout_buf.getvalue(), "OK: Sample check\n")
@@ -72,7 +85,7 @@ class VerifyScriptTests(unittest.TestCase):
                 "Sample check",
                 ["echo", "hi"],
                 verbose=True,
-                runner=lambda cmd, _cwd: _completed(cmd, stdout="detail line\n"),
+                runner=_const_runner(stdout="detail line\n"),
             )
         self.assertEqual(stdout_buf.getvalue(), "detail line\nOK: Sample check\n")
 
@@ -84,7 +97,7 @@ class VerifyScriptTests(unittest.TestCase):
                 "Broken check",
                 ["false"],
                 verbose=False,
-                runner=lambda cmd, _cwd: _completed(cmd, code=3, stdout="out", stderr="err"),
+                runner=_const_runner(code=3, stdout="out", stderr="err"),
             )
         self.assertEqual(proc.returncode, 3)
         self.assertEqual(stdout_buf.getvalue(), "")
@@ -123,7 +136,7 @@ class VerifyScriptTests(unittest.TestCase):
             code = verify.main(
                 [],
                 runner=fake_runner,
-                which=lambda name: f"/bin/{name}",
+                which=_fake_which,
                 repo_root=Path(tmp),
             )
         self.assertEqual(code, 2)
@@ -144,7 +157,7 @@ class VerifyScriptTests(unittest.TestCase):
             code = verify.main(
                 [],
                 runner=fake_runner,
-                which=lambda name: f"/bin/{name}",
+                which=_fake_which,
                 repo_root=Path(tmp),
             )
         self.assertEqual(code, 1)
@@ -155,8 +168,8 @@ class VerifyScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(out_buf):
             code = verify.main(
                 [],
-                runner=lambda cmd, _cwd: _completed(cmd, stdout="passing noise"),
-                which=lambda name: f"/bin/{name}",
+                runner=_const_runner(stdout="passing noise"),
+                which=_fake_which,
                 repo_root=Path(tmp),
             )
         lines = out_buf.getvalue().splitlines()

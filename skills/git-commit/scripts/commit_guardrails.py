@@ -8,14 +8,14 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Any
+from typing import Any, cast
 
 from agent_kit_common import load_repo_config
 
 
 CONVENTIONAL_COMMIT_RE = re.compile(
     r"^(feat|fix|refactor|test|chore|docs|style|perf|build|ci)"
-    r"(\([a-z0-9][a-z0-9._/-]*\))?!?: .+"
+    + r"(\([a-z0-9][a-z0-9._/-]*\))?!?: .+"
 )
 
 BLOCKED_PATH_TOKENS = {".", "./", "-A", "--all"}
@@ -56,7 +56,7 @@ def validate_commit_message(subject: str) -> str | None:
 def _append_non_empty(target: list[str], items: object) -> None:
     if not isinstance(items, list):
         return
-    for item in items:
+    for item in cast(list[object], items):
         if isinstance(item, str) and item.strip():
             target.append(item.strip())
 

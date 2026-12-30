@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 import contextlib
 import importlib.util
 import io
@@ -31,8 +31,20 @@ def _proc(
     return subprocess.CompletedProcess(list(cmd), returncode, stdout, stderr)
 
 
-def _make_which(mapping: dict[str, str]):
-    return lambda name: mapping.get(name)
+def _make_which(mapping: dict[str, str]) -> Callable[[str], str | None]:
+    def _which(name: str) -> str | None:
+        return mapping.get(name)
+
+    return _which
+
+
+def _const_runner(
+    *, returncode: int = 0, stdout: str = "", stderr: str = ""
+) -> Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]:
+    def _run(cmd: Sequence[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        return _proc(cmd, returncode=returncode, stdout=stdout, stderr=stderr)
+
+    return _run
 
 
 def _fake_config(root: Path, *, fast: bool = False) -> object:
@@ -112,7 +124,7 @@ class PythonVerifyArgsAndCommandsTests(unittest.TestCase):
                 code_pytest = python_verify.run_python_tests(
                     cfg,
                     which=_make_which({"pytest": "pytest"}),
-                    runner=lambda cmd, _cwd: _proc(cmd, returncode=5, stdout="no tests ran"),
+                    runner=_const_runner(returncode=5, stdout="no tests ran"),
                 )
             self.assertEqual(code_pytest, 5)
             self.assertIn("pytest executed 0 tests", err_pytest.getvalue())
@@ -122,7 +134,7 @@ class PythonVerifyArgsAndCommandsTests(unittest.TestCase):
                 code_unit = python_verify.run_python_tests(
                     cfg,
                     which=_make_which({}),
-                    runner=lambda cmd, _cwd: _proc(cmd, returncode=0, stderr="Ran 0 tests in 0.000s"),
+                    runner=_const_runner(returncode=0, stderr="Ran 0 tests in 0.000s"),
                 )
             self.assertEqual(code_unit, 1)
             self.assertIn("unittest executed 0 tests", err_unit.getvalue())

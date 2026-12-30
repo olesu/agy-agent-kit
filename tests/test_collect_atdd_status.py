@@ -172,7 +172,7 @@ class CollectAtddStatusTests(unittest.TestCase):
             )
             (repo / "Tests" / "Specs" / "Auth" / "LoginSpecs.swift").write_text(
                 '@Suite("Auth: Login")\nstruct LoginSpecs {\n'
-                '    @Test("User logs in")\n    func logsIn() async {}\n}\n',
+                + '    @Test("User logs in")\n    func logsIn() async {}\n}\n',
                 encoding="utf-8",
             )
 
@@ -247,8 +247,8 @@ class CollectAtddStatusTests(unittest.TestCase):
             (repo / "Tests" / "Specs").mkdir(parents=True)
             (repo / "Tests" / "Specs" / "billing.feature").write_text(
                 "Feature: Billing\n"
-                "  Scenario: Send invoice\n"
-                "  Scenario Outline: Apply discount\n",
+                + "  Scenario: Send invoice\n"
+                + "  Scenario Outline: Apply discount\n",
                 encoding="utf-8",
             )
             index = "\n".join(collect_atdd_status.collect_spec_index(repo))

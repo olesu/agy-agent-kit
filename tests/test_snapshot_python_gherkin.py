@@ -27,16 +27,16 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 feature,
                 "@billing\n"
-                "# leading comment\n"
-                "Feature: Invoice Billing\n"
-                "  Scenario: Send invoice\n"
-                "    Given a draft containing:\n"
-                '      """\n'
-                "      Scenario: Fake inside docstring\n"
-                '      """\n'
-                "  Rule: Discounts\n"
-                "    Scenario Outline: Apply tier discount\n"
-                "      Given a <tier> account\n",
+                + "# leading comment\n"
+                + "Feature: Invoice Billing\n"
+                + "  Scenario: Send invoice\n"
+                + "    Given a draft containing:\n"
+                + '      """\n'
+                + "      Scenario: Fake inside docstring\n"
+                + '      """\n'
+                + "  Rule: Discounts\n"
+                + "    Scenario Outline: Apply tier discount\n"
+                + "      Given a <tier> account\n",
             )
             lines = snapshot_gherkin.extract_feature_specs(root)
 
@@ -54,17 +54,17 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 root / "tests" / "specs" / "test_billing.py",
                 '"""Billing acceptance specs."""\n\n'
-                "def test_issues_invoice() -> None:\n"
-                '    """Issues an invoice for a valid order."""\n\n'
-                "async def test_retries_timeout() -> None:\n"
-                "    pass\n\n"
-                "class TestRefunds:\n"
-                '    """Refund scenarios."""\n'
-                "    def test_partial_refund(self) -> None:\n"
-                '        """Refunds requested partial amount."""\n\n'
-                "class TestEmptyHelper:\n"
-                "    def build_fixture(self) -> None:\n"
-                "        pass\n",
+                + "def test_issues_invoice() -> None:\n"
+                + '    """Issues an invoice for a valid order."""\n\n'
+                + "async def test_retries_timeout() -> None:\n"
+                + "    pass\n\n"
+                + "class TestRefunds:\n"
+                + '    """Refund scenarios."""\n'
+                + "    def test_partial_refund(self) -> None:\n"
+                + '        """Refunds requested partial amount."""\n\n'
+                + "class TestEmptyHelper:\n"
+                + "    def build_fixture(self) -> None:\n"
+                + "        pass\n",
             )
             lines = snapshot_python.extract_python_specs(root)
 
@@ -83,12 +83,12 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 root / "tests" / "specs" / "test_sync.py",
                 "import unittest\n\n"
-                "class SyncSpecs(unittest.TestCase):\n"
-                "    def test_syncs_items(self) -> None:\n"
-                '        """Syncs pending items."""\n\n'
-                "class AsyncSyncSpecs(unittest.IsolatedAsyncioTestCase):\n"
-                "    async def test_async_sync(self) -> None:\n"
-                "        pass\n",
+                + "class SyncSpecs(unittest.TestCase):\n"
+                + "    def test_syncs_items(self) -> None:\n"
+                + '        """Syncs pending items."""\n\n'
+                + "class AsyncSyncSpecs(unittest.IsolatedAsyncioTestCase):\n"
+                + "    async def test_async_sync(self) -> None:\n"
+                + "        pass\n",
             )
             lines = snapshot_python.extract_python_specs(root)
 
@@ -114,16 +114,16 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 root / "tests" / "dsl" / "customer.py",
                 "class CustomerActions:\n"
-                "    def opens_dashboard(self, user: str) -> None:\n"
-                "        pass\n"
-                "    def _secret_helper(self) -> None:\n"
-                "        pass\n\n"
-                "class _InternalState:\n"
-                "    pass\n\n"
-                "def expect_balance(expected: int) -> bool:\n"
-                "    return expected > 0\n\n"
-                "def _private_fn() -> None:\n"
-                "    pass\n",
+                + "    def opens_dashboard(self, user: str) -> None:\n"
+                + "        pass\n"
+                + "    def _secret_helper(self) -> None:\n"
+                + "        pass\n\n"
+                + "class _InternalState:\n"
+                + "    pass\n\n"
+                + "def expect_balance(expected: int) -> bool:\n"
+                + "    return expected > 0\n\n"
+                + "def _private_fn() -> None:\n"
+                + "    pass\n",
             )
             lines = snapshot_python.extract_python_dsl_surface(root)
 
@@ -142,18 +142,18 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 root / "tests" / "driver" / "ports.py",
                 "import typing\nfrom typing import Protocol, TypeVar\n\n"
-                "T = TypeVar('T')\n\n"
-                "class AuthDriver(Protocol):\n"
-                "    def sign_in(self, user: str) -> None: ...\n\n"
-                "class StoreDriver(typing.Protocol):\n"
-                "    def load(self) -> dict[str, str]: ...\n\n"
-                "class GenericDriver(Protocol[T]):\n"
-                "    def fetch(self) -> T: ...\n",
+                + "T = TypeVar('T')\n\n"
+                + "class AuthDriver(Protocol):\n"
+                + "    def sign_in(self, user: str) -> None: ...\n\n"
+                + "class StoreDriver(typing.Protocol):\n"
+                + "    def load(self) -> dict[str, str]: ...\n\n"
+                + "class GenericDriver(Protocol[T]):\n"
+                + "    def fetch(self) -> T: ...\n",
             )
             _write_file(
                 root / "tests" / "driver" / "fake_auth.py",
                 "class FakeAuthDriver:\n"
-                "    def sign_in(self, user: str) -> None: pass\n",
+                + "    def sign_in(self, user: str) -> None: pass\n",
             )
             lines = snapshot_python.extract_python_driver_protocols(root)
 
@@ -171,9 +171,9 @@ class SnapshotPythonGherkinTests(unittest.TestCase):
             _write_file(
                 root / "src" / "domain" / "models.py",
                 "from dataclasses import dataclass\nfrom enum import Enum\nfrom typing import Protocol\n\n"
-                "@dataclass(frozen=True)\nclass Invoice:\n    total: int\n\n"
-                "class Status(Enum):\n    OPEN = 'open'\n\n"
-                "class InvoicePort(Protocol):\n    def save(self, inv: Invoice) -> None: ...\n",
+                + "@dataclass(frozen=True)\nclass Invoice:\n    total: int\n\n"
+                + "class Status(Enum):\n    OPEN = 'open'\n\n"
+                + "class InvoicePort(Protocol):\n    def save(self, inv: Invoice) -> None: ...\n",
             )
             _write_file(root / "src" / "adapters" / "repo.py", "class SqlRepo:\n    pass\n")
             _write_file(root / "src" / "ui" / "cli.py", "def render() -> str:\n    return ''\n")
