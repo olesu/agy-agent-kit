@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import tokenize
-from typing import Any
+from typing import Any, cast
 
 from guard_models import (
     Finding,
@@ -81,18 +81,23 @@ def _run_ruff_json(
         return []
     if not isinstance(entries, list):
         return []
-    return _ruff_entries_to_findings(entries)
+    return _ruff_entries_to_findings(cast(list[object], entries))
 
 
-def _ruff_entries_to_findings(entries: list[Any]) -> list[Finding]:
+def _ruff_entries_to_findings(entries: list[object]) -> list[Finding]:
     findings: list[Finding] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        loc = entry.get("location")
-        line = loc["row"] if isinstance(loc, dict) and isinstance(loc.get("row"), int) else 1
-        code = str(entry.get("code") or "ruff")
-        message = str(entry.get("message") or "Ruff violation.")
+        entry_map = cast(dict[str, Any], entry)
+        loc = entry_map.get("location")
+        line = (
+            cast(dict[str, Any], loc)["row"]
+            if isinstance(loc, dict) and isinstance(cast(dict[str, Any], loc).get("row"), int)
+            else 1
+        )
+        code = str(entry_map.get("code") or "ruff")
+        message = str(entry_map.get("message") or "Ruff violation.")
         findings.append(Finding(guard="ruff", line=line, code=code, message=message))
     return findings
 
@@ -102,11 +107,11 @@ def _parse_pyright_findings(raw_json: str, added_lines: set[int] | None) -> tupl
         data = json.loads(raw_json)
     except json.JSONDecodeError:
         return ()
-    diags = data.get("generalDiagnostics") if isinstance(data, dict) else None
+    diags = cast(dict[str, Any], data).get("generalDiagnostics") if isinstance(data, dict) else None
     if not isinstance(diags, list):
         return ()
     findings: list[Finding] = []
-    for diag in diags:
+    for diag in cast(list[object], diags):
         finding = _pyright_diag_to_finding(diag, added_lines)
         if finding is not None:
             findings.append(finding)
@@ -115,20 +120,23 @@ def _parse_pyright_findings(raw_json: str, added_lines: set[int] | None) -> tupl
 
 def _pyright_line_number(diag: dict[str, Any]) -> int:
     range_info = diag.get("range")
-    start = range_info.get("start") if isinstance(range_info, dict) else None
-    line_zero = start.get("line") if isinstance(start, dict) else None
+    start = cast(dict[str, Any], range_info).get("start") if isinstance(range_info, dict) else None
+    line_zero = cast(dict[str, Any], start).get("line") if isinstance(start, dict) else None
     return line_zero + 1 if isinstance(line_zero, int) else 1
 
 
-def _pyright_diag_to_finding(diag: Any, added_lines: set[int] | None) -> Finding | None:
-    if not isinstance(diag, dict) or diag.get("severity") != "error":
+def _pyright_diag_to_finding(diag: object, added_lines: set[int] | None) -> Finding | None:
+    if not isinstance(diag, dict):
         return None
-    line = _pyright_line_number(diag)
+    diag_map = cast(dict[str, Any], diag)
+    if diag_map.get("severity") != "error":
+        return None
+    line = _pyright_line_number(diag_map)
     if added_lines is not None and line not in added_lines:
         return None
-    rule = diag.get("rule")
+    rule = diag_map.get("rule")
     code = str(rule) if isinstance(rule, str) and rule else "error"
-    msg = str(diag.get("message") or "Pyright error.")
+    msg = str(diag_map.get("message") or "Pyright error.")
     return Finding(guard="pyright", line=line, code=code, message=msg)
 
 

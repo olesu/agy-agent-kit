@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, cast
 
 from guard_models import (
     Finding,
@@ -75,17 +75,18 @@ def _run_shellcheck_json(
         return []
     if not isinstance(entries, list):
         return []
-    return _entries_to_findings(entries)
+    return _entries_to_findings(cast(list[object], entries))
 
 
-def _entries_to_findings(entries: list[Any]) -> list[Finding]:
+def _entries_to_findings(entries: list[object]) -> list[Finding]:
     findings: list[Finding] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        line = entry.get("line")
-        code = entry.get("code")
-        msg = entry.get("message")
+        entry_map = cast(dict[str, Any], entry)
+        line = entry_map.get("line")
+        code = entry_map.get("code")
+        msg = entry_map.get("message")
         if isinstance(line, int) and isinstance(code, int) and isinstance(msg, str):
             findings.append(Finding(guard="shell", line=line, code=f"SC{code}", message=msg))
     return findings

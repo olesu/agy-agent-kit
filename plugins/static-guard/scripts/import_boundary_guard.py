@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from fnmatch import fnmatchcase
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -21,12 +21,6 @@ from hexagonal_presets import (
     extract_swift_imports,
     is_scannable_import_file,
 )
-
-
-_EXTRACTORS = {
-    ".py": lambda src, rel: extract_python_imports(src, rel),
-    ".swift": lambda src, _rel: extract_swift_imports(src),
-}
 
 
 def _normalize_rel_path(raw: str) -> str:
@@ -114,6 +108,13 @@ def extract_python_imports(source: str, rel_path: str) -> list[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom):
             imports.extend(_extract_from_targets(node, rel_path))
     return sorted(imports)
+
+
+_ExtractorFn = Callable[[str, str], list[tuple[int, str]]]
+_EXTRACTORS: dict[str, _ExtractorFn] = {
+    ".py": lambda src, rel: extract_python_imports(src, rel),
+    ".swift": lambda src, _rel: extract_swift_imports(src),
+}
 
 
 def _matching_rules(

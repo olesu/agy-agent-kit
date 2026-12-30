@@ -21,7 +21,7 @@ _PROVIDER_TOKEN_RES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 _HARDCODED_ASSIGN_RE = re.compile(
     r"\b(?:api_key|apikey|secret_key|client_secret|access_token|"
-    r"auth_token|private_key|password|passwd)\b\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']",
+    + r"auth_token|private_key|password|passwd)\b\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']",
     re.IGNORECASE,
 )
 _REGEX_HINT_RE = re.compile(r"\bre\.compile\b|(?<!\w)r[\"']")

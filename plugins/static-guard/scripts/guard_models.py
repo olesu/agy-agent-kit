@@ -6,7 +6,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 import re
-from typing import Any
+from typing import Any, cast
 
 from hexagonal_presets import default_import_boundary_specs
 
@@ -124,11 +124,14 @@ def _parse_globs(
     if key not in raw:
         return default
     val = raw[key]
-    if not isinstance(val, list) or not all(
-        isinstance(p, str) and p.strip() for p in val
-    ):
+    if not isinstance(val, list):
         raise ValueError(f"static_guard.{key} must be a list of non-empty strings")
-    return tuple(p.strip() for p in val)
+    result: list[str] = []
+    for item in cast(list[object], val):
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"static_guard.{key} must be a list of non-empty strings")
+        result.append(item.strip())
+    return tuple(result)
 
 
 def _parse_non_empty_list(
@@ -143,7 +146,7 @@ def _parse_non_empty_list(
         return ()
     if not isinstance(val, list) or (required and not val):
         raise ValueError(f"{label}.{key} must be a non-empty list of strings")
-    return tuple(_validate_list_item(item, f"{label}.{key}") for item in val)
+    return tuple(_validate_list_item(item, f"{label}.{key}") for item in cast(list[object], val))
 
 
 def _normalize_boundary_paths(paths: tuple[str, ...]) -> tuple[str, ...]:
@@ -172,17 +175,18 @@ def _parse_boundary_rule(raw_rule: object, idx: int) -> ImportBoundaryRule:
     label = f"import_boundaries[{idx}]"
     if not isinstance(raw_rule, Mapping):
         raise ValueError(f"{label} must be a JSON object")
+    rule_map = cast(Mapping[str, Any], raw_rule)
     name = _parse_optional_str(
-        raw_rule, "name", label, allow_empty=False, default=f"rule-{idx}"
+        rule_map, "name", label, allow_empty=False, default=f"rule-{idx}"
     )
     reason = _parse_optional_str(
-        raw_rule, "reason", label, allow_empty=True, default=""
+        rule_map, "reason", label, allow_empty=True, default=""
     )
     files = _normalize_boundary_paths(
-        _parse_non_empty_list(raw_rule, "files", label, required=True)
+        _parse_non_empty_list(rule_map, "files", label, required=True)
     )
-    forbid = _parse_non_empty_list(raw_rule, "forbid", label, required=True)
-    allow = _parse_non_empty_list(raw_rule, "allow", label, required=False)
+    forbid = _parse_non_empty_list(rule_map, "forbid", label, required=True)
+    allow = _parse_non_empty_list(rule_map, "allow", label, required=False)
     return ImportBoundaryRule(
         name=name, files=files, forbid=forbid, allow=allow, reason=reason
     )
@@ -198,7 +202,7 @@ def _parse_import_boundaries(
         return tuple(map(lambda spec: ImportBoundaryRule(spec[0], spec[1], spec[2], (), spec[3]), default_import_boundary_specs(repo_config)))
     if not isinstance(raw_rules, list):
         raise ValueError("import_boundaries must be a JSON array")
-    return tuple(_parse_boundary_rule(item, idx) for idx, item in enumerate(raw_rules))
+    return tuple(_parse_boundary_rule(item, idx) for idx, item in enumerate(cast(list[object], raw_rules)))
 
 
 def load_policy(repo_config: Mapping[str, Any]) -> StaticGuardPolicy:
@@ -207,7 +211,7 @@ def load_policy(repo_config: Mapping[str, Any]) -> StaticGuardPolicy:
     raw = repo_config.get("static_guard")
     if raw is not None and not isinstance(raw, Mapping):
         raise ValueError("static_guard config must be a JSON object")
-    raw_map: Mapping[str, Any] = raw if raw is not None else {}
+    raw_map: Mapping[str, Any] = cast(Mapping[str, Any], raw) if raw is not None else {}
 
     bool_kwargs = {
         key: _parse_bool(raw_map, key, getattr(defaults, key)) for key in _BOOL_FIELDS

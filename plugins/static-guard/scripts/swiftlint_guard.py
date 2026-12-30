@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, cast
 
 from guard_models import Finding, StaticGuardPolicy
 from guard_state import is_inside
@@ -61,19 +61,20 @@ def _parse_swiftlint_entries(raw_json: str) -> tuple[Finding, ...]:
     if not isinstance(payload, list):
         return ()
     findings: list[Finding] = []
-    for entry in payload:
+    for entry in cast(list[object], payload):
         finding = _entry_to_finding(entry)
         if finding is not None:
             findings.append(finding)
     return tuple(findings)
 
 
-def _entry_to_finding(entry: Any) -> Finding | None:
+def _entry_to_finding(entry: object) -> Finding | None:
     if not isinstance(entry, dict):
         return None
-    line = entry.get("line")
-    rule_id = entry.get("rule_id")
-    reason = entry.get("reason")
+    entry_map = cast(dict[str, Any], entry)
+    line = entry_map.get("line")
+    rule_id = entry_map.get("rule_id")
+    reason = entry_map.get("reason")
     if not isinstance(line, int) or not isinstance(reason, str):
         return None
     code = rule_id if isinstance(rule_id, str) and rule_id else "swiftlint"

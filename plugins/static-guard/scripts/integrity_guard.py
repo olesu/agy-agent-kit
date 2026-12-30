@@ -42,7 +42,7 @@ _PY_ASSERT_KEYWORDS = ("assert", "expect", "verify", "check", "raises")
 _SWIFT_SKIP_RE = re.compile(r"\bXCTSkip\b|@Test\(\s*\.disabled|\.disabled\(")
 _SWIFT_TAUTOLOGY_RE = re.compile(
     r"#expect\(\s*true\s*\)|XCTAssertTrue\(\s*true\s*\)|"
-    r"XCTAssertFalse\(\s*false\s*\)|XCTAssert\(\s*true\s*\)"
+    + r"XCTAssertFalse\(\s*false\s*\)|XCTAssert\(\s*true\s*\)"
 )
 _SWIFT_EMPTY_CATCH_RE = re.compile(r"\bcatch\b[^{]*\{\s*\}")
 

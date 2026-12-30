@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from typing import Any
+from typing import Any, cast
 
 from agent_kit_common import resolve_git_binary
 
@@ -23,9 +23,11 @@ def opt_str(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def opt_str_list(value: object) -> Sequence[str]:
-    """Return value if it is a list, else an empty tuple."""
-    return value if isinstance(value, list) else ()
+def opt_str_list(value: object) -> tuple[str, ...]:
+    """Return string items if value is a list, else an empty tuple."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(item for item in cast(list[object], value) if isinstance(item, str))
 
 
 def _non_empty_str(value: object) -> str | None:
@@ -51,8 +53,9 @@ def extract_edited_path(
     args = tool_call.get("args")
     if not isinstance(args, Mapping):
         return None
+    args_map = cast(Mapping[str, Any], args)
     for key in PATH_ARG_KEYS:
-        val = _non_empty_str(args.get(key))
+        val = _non_empty_str(args_map.get(key))
         if val is not None:
             return _resolve_raw_path(val, cwd)
     return None
@@ -69,15 +72,11 @@ def is_inside(path: Path, parent: Path) -> bool:
 def _workspace_candidates(
     workspace_paths: Sequence[str], cwd: str | None
 ) -> list[Path]:
-    candidates: list[Path] = []
-    if isinstance(workspace_paths, Sequence) and not isinstance(
-        workspace_paths, (str, bytes)
-    ):
-        candidates = [
-            Path(os.path.expanduser(raw.strip()))
-            for raw in workspace_paths
-            if isinstance(raw, str) and raw.strip()
-        ]
+    candidates = [
+        Path(os.path.expanduser(raw.strip()))
+        for raw in workspace_paths
+        if raw.strip()
+    ]
     cwd_clean = _non_empty_str(cwd)
     if not candidates and cwd_clean is not None:
         candidates.append(Path(os.path.expanduser(cwd_clean)))
@@ -191,15 +190,15 @@ def _load_state(state_path: Path) -> dict[str, Any]:
         data = json.loads(state_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return cast(dict[str, Any], data) if isinstance(data, dict) else {}
 
 
 def _save_state(state_path: Path, state: Mapping[str, Any]) -> None:
-    cleaned = {
-        cid: {"failing": dict(entry["failing"])}
-        for cid, entry in state.items()
-        if isinstance(cid, str) and isinstance(entry, dict) and entry.get("failing")
-    }
+    cleaned: dict[str, dict[str, dict[str, str]]] = {}
+    for cid, entry in state.items():
+        failing = _extract_failing(entry)
+        if failing:
+            cleaned[cid] = {"failing": failing}
     try:
         if not cleaned:
             state_path.unlink(missing_ok=True)
@@ -211,10 +210,14 @@ def _save_state(state_path: Path, state: Mapping[str, Any]) -> None:
 
 
 def _extract_failing(entry: object) -> dict[str, str]:
-    raw = entry.get("failing") if isinstance(entry, dict) else None
+    raw = cast(dict[str, Any], entry).get("failing") if isinstance(entry, dict) else None
     if not isinstance(raw, dict):
         return {}
-    return {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, str)}
+    return {
+        k: v
+        for k, v in cast(dict[object, object], raw).items()
+        if isinstance(k, str) and isinstance(v, str)
+    }
 
 
 def conversation_failing_map(

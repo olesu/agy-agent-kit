@@ -7,7 +7,7 @@ from fnmatch import fnmatch
 import json
 from pathlib import PurePosixPath
 import re
-from typing import Any
+from typing import Any, cast
 
 from guard_models import Finding, StaticGuardPolicy, parse_added_line_numbers
 
@@ -49,7 +49,7 @@ def _load_json_dict(raw: str | None) -> dict[str, Any] | None:
         data = json.loads(raw)
     except json.JSONDecodeError:
         return None
-    return data if isinstance(data, dict) else None
+    return cast(dict[str, Any], data) if isinstance(data, dict) else None
 
 
 def _check_bool_section(
@@ -95,10 +95,10 @@ def _check_numeric_raises(
 
 def _protected_path_list(data: Mapping[str, Any]) -> list[str]:
     gate = data.get("layer_diff_gate")
-    paths = gate.get("protected_paths") if isinstance(gate, Mapping) else None
+    paths = cast(Mapping[str, Any], gate).get("protected_paths") if isinstance(gate, Mapping) else None
     if not isinstance(paths, list):
         return []
-    return [item for item in paths if isinstance(item, str)]
+    return [item for item in cast(list[object], paths) if isinstance(item, str)]
 
 
 def _check_protected_paths_removed(
@@ -125,10 +125,13 @@ def _check_project_json(current_source: str, baseline_source: str | None) -> lis
         cur_sec = cur_data.get(sec_name)
         base_sec = base_data.get(sec_name)
         if isinstance(cur_sec, Mapping):
-            base_map = base_sec if isinstance(base_sec, Mapping) else {}
-            findings.extend(_check_bool_section(sec_name, cur_sec, base_map))
+            cur_map = cast(Mapping[str, Any], cur_sec)
+            base_map: Mapping[str, Any] = (
+                cast(Mapping[str, Any], base_sec) if isinstance(base_sec, Mapping) else {}
+            )
+            findings.extend(_check_bool_section(sec_name, cur_map, base_map))
             if sec_name == "complexity_guard":
-                findings.extend(_check_numeric_raises(cur_sec, base_map))
+                findings.extend(_check_numeric_raises(cur_map, base_map))
     findings.extend(_check_protected_paths_removed(cur_data, base_data))
     return findings
 
@@ -140,10 +143,10 @@ def _enabled_plugins(data: Mapping[str, Any] | None) -> set[str]:
     if not isinstance(entries, list):
         return set()
     enabled: set[str] = set()
-    for entry in entries:
-        inc = entry.get("include_only") if isinstance(entry, dict) else None
+    for entry in cast(list[object], entries):
+        inc = cast(dict[str, Any], entry).get("include_only") if isinstance(entry, dict) else None
         if isinstance(inc, list):
-            enabled.update(name for name in inc if isinstance(name, str))
+            enabled.update(name for name in cast(list[object], inc) if isinstance(name, str))
     return enabled
 
 

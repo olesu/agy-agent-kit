@@ -1,7 +1,7 @@
 {
   "typeCheckingMode": "standard",
   "strict": [
-    "plugins/static-guard/scripts/hexagonal_presets.py",
+    "plugins/static-guard",
     "tests/test_static_guard_atdd.py"
   ],
   "reportUnusedCallResult": "none",
