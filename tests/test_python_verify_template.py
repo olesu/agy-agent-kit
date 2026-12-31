@@ -242,5 +242,94 @@ class PythonVerifyRunnerTests(unittest.TestCase):
         self.assertIn("SKIP: static guard (import boundaries)", out.getvalue())
 
 
+def _make_venv_tool(root: Path, name: str) -> Path:
+    tool = root / ".venv" / "bin" / name
+    tool.parent.mkdir(parents=True, exist_ok=True)
+    tool.write_text("#!/bin/sh\n", encoding="utf-8")
+    tool.chmod(0o755)
+    return tool
+
+
+def _run_main_capturing(
+    root: Path,
+    args: list[str],
+    *,
+    which: Callable[[str], str | None],
+) -> tuple[int, list[list[str]], str]:
+    calls: list[list[str]] = []
+
+    def fake_runner(cmd: Sequence[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        calls.append(list(cmd))
+        return _proc(cmd, stdout="1 passed")
+
+    env = {
+        "LAYER_DIFF_GATE": str(root / "missing_layer.py"),
+        "COMPLEXITY_GUARD": str(root / "missing_comp.py"),
+        "STATIC_GUARD": str(root / "missing_static.py"),
+    }
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = python_verify.main(args, runner=fake_runner, which=which, env=env, repo_root=root)
+    return code, calls, out.getvalue()
+
+
+class PythonVerifyVenvAndPylintTests(unittest.TestCase):
+    def test_main_prefers_venv_bin_tools_over_which(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.pylint.main]\n", encoding="utf-8")
+            venv_ruff = _make_venv_tool(root, "ruff")
+            venv_pyright = _make_venv_tool(root, "pyright")
+            venv_pylint = _make_venv_tool(root, "pylint")
+            venv_pytest = _make_venv_tool(root, "pytest")
+            which = _make_which({n: f"/global/{n}" for n in ("ruff", "pyright", "pylint", "pytest")})
+            code, calls, _ = _run_main_capturing(root, [], which=which)
+        self.assertEqual(code, 0)
+        self.assertEqual([c[0] for c in calls[:3]], [str(venv_ruff), str(venv_pyright), str(venv_pylint)])
+        self.assertEqual(calls[-1][0], str(venv_pytest))
+
+    def test_main_runs_pylint_on_src_when_configured_and_src_exists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "pyproject.toml").write_text("[tool.pylint.main]\n", encoding="utf-8")
+            code, calls, _ = _run_main_capturing(root, [], which=_make_which({"pylint": "pylint", "pytest": "pytest"}))
+        self.assertEqual(code, 0)
+        self.assertIn(["pylint", "--recursive=y", "src"], calls)
+
+    def test_main_runs_pylint_on_dot_when_configured_without_src(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.pylint]\nmax-line-length = 100\n", encoding="utf-8")
+            code, calls, _ = _run_main_capturing(root, [], which=_make_which({"pylint": "pylint", "pytest": "pytest"}))
+        self.assertEqual(code, 0)
+        self.assertIn(["pylint", "--recursive=y", "."], calls)
+
+    def test_main_omits_pylint_when_not_configured_in_pyproject(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n", encoding="utf-8")
+            code, calls, out = _run_main_capturing(root, [], which=_make_which({"pylint": "pylint", "pytest": "pytest"}))
+        self.assertEqual(code, 0)
+        self.assertFalse(any(c[0] == "pylint" for c in calls))
+        self.assertNotIn("pylint", out)
+
+    def test_main_fast_skips_configured_pylint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.pylint.main]\n", encoding="utf-8")
+            code, calls, _ = _run_main_capturing(root, ["--fast"], which=_make_which({"pylint": "pylint", "pytest": "pytest"}))
+        self.assertEqual(code, 0)
+        self.assertFalse(any(c[0] == "pylint" for c in calls))
+
+    def test_main_prints_skip_when_configured_pylint_is_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pyproject.toml").write_text("[tool.pylint.main]\n", encoding="utf-8")
+            code, _, out = _run_main_capturing(root, [], which=_make_which({"pytest": "pytest"}))
+        self.assertEqual(code, 0)
+        self.assertIn("SKIP: pylint (not installed)", out)
+
+
 if __name__ == "__main__":
     unittest.main()

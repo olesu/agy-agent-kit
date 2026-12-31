@@ -18,14 +18,24 @@ HOMEBREW_RUFF = Path("/opt/homebrew/bin/ruff")
 RUFF_RULES = "PLR0912,PLR0911,PLR0915"
 
 
-def resolve_ruff_binary(homebrew_bin: Path = HOMEBREW_RUFF) -> str | None:
-    """Resolve ruff from PATH or Homebrew fallback."""
-    binary = shutil.which("ruff")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+def _is_executable_file(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.X_OK)
+
+
+def resolve_ruff_binary(
+    workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_RUFF
+) -> str | None:
+    """Resolve ruff from workspace .venv/bin, PATH, or Homebrew fallback."""
+    venv_ruff = workspace_root / ".venv" / "bin" / "ruff" if workspace_root else None
+    if venv_ruff is not None and _is_executable_file(venv_ruff):
+        return str(venv_ruff)
+    return shutil.which("ruff") or (str(homebrew_bin) if _is_executable_file(homebrew_bin) else None)
+
+
+def _pick_ruff_binary(
+    binary_resolver: Callable[[], str | None] | None, workspace_root: Path
+) -> str | None:
+    return binary_resolver() if binary_resolver is not None else resolve_ruff_binary(workspace_root)
 
 
 def _run_ruff_json(
@@ -106,12 +116,12 @@ def run_ruff_complexity(
     workspace_root: Path,
     *,
     max_cc: int,
-    binary_resolver: Callable[[], str | None] = resolve_ruff_binary,
+    binary_resolver: Callable[[], str | None] | None = None,
     runner: Callable[..., Any] = subprocess.run,
 ) -> tuple[Violation, ...]:
     """Run Ruff PLR complexity checks and return only newly introduced violations."""
     del max_cc
-    binary = binary_resolver()
+    binary = _pick_ruff_binary(binary_resolver, workspace_root)
     if not binary:
         return ()
 

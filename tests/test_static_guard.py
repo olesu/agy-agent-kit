@@ -251,5 +251,61 @@ class HookLifecycleTests(unittest.TestCase):
         self.assertIn("static-guard", dogfood["entries"][0]["include_only"])
 
 
+def _make_executable(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+class PythonVenvResolverTests(unittest.TestCase):
+    def test_resolve_ruff_binary_prefers_executable_venv_bin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            venv_ruff = _make_executable(ws / ".venv" / "bin" / "ruff")
+            self.assertEqual(py_guard.resolve_ruff_binary(ws), str(venv_ruff))
+
+    def test_resolve_ruff_binary_ignores_non_executable_venv_bin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            non_exec = ws / ".venv" / "bin" / "ruff"
+            non_exec.parent.mkdir(parents=True)
+            non_exec.write_text("", encoding="utf-8")
+            non_exec.chmod(0o644)
+            fallback = _make_executable(ws / "hb" / "ruff")
+            orig_which = py_guard.shutil.which
+
+            def _no_which(*_args: object, **_kwargs: object) -> None:
+                return None
+
+            py_guard.shutil.which = _no_which
+            try:
+                self.assertEqual(py_guard.resolve_ruff_binary(ws, fallback), str(fallback))
+            finally:
+                py_guard.shutil.which = orig_which
+
+    def test_resolve_pyright_binary_prefers_executable_venv_bin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            venv_pyright = _make_executable(ws / ".venv" / "bin" / "pyright")
+            self.assertEqual(py_guard.resolve_pyright_binary(ws), str(venv_pyright))
+
+    def test_check_python_file_uses_venv_ruff_and_pyright_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            venv_ruff = _make_executable(ws / ".venv" / "bin" / "ruff")
+            venv_pyright = _make_executable(ws / ".venv" / "bin" / "pyright")
+            invoked: list[str] = []
+
+            def fake_run(cmd: list[str], **_kwargs: object) -> SimpleNamespace:
+                invoked.append(cmd[0])
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+            py_guard.check_python_file(
+                "app.py", ws, "x = 1\n", None, None, models.StaticGuardPolicy(), runner=fake_run
+            )
+            self.assertEqual(invoked, [str(venv_ruff), str(venv_pyright)])
+
+
 if __name__ == "__main__":
     unittest.main()

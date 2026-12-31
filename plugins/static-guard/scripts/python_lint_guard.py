@@ -26,24 +26,41 @@ HOMEBREW_PYRIGHT = Path("/opt/homebrew/bin/pyright")
 _TYPE_IGNORE_RE = re.compile(r"#\s*(type|pyright):\s*ignore\b", re.IGNORECASE)
 
 
-def resolve_ruff_binary(homebrew_bin: Path = HOMEBREW_RUFF) -> str | None:
-    """Resolve ruff from PATH or Homebrew fallback."""
-    binary = shutil.which("ruff")
-    if binary:
-        return binary
+def _resolve_python_tool(
+    name: str, workspace_root: Path | None, homebrew_bin: Path
+) -> str | None:
+    if workspace_root is not None:
+        venv_bin = workspace_root / ".venv" / "bin" / name
+        if venv_bin.is_file() and os.access(venv_bin, os.X_OK):
+            return str(venv_bin)
+    found = shutil.which(name)
+    if found:
+        return found
     if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
         return str(homebrew_bin)
     return None
 
 
-def resolve_pyright_binary(homebrew_bin: Path = HOMEBREW_PYRIGHT) -> str | None:
-    """Resolve pyright from PATH or Homebrew fallback."""
-    binary = shutil.which("pyright")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+def resolve_ruff_binary(
+    workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_RUFF
+) -> str | None:
+    """Resolve ruff from workspace .venv/bin, PATH, or Homebrew fallback."""
+    return _resolve_python_tool("ruff", workspace_root, homebrew_bin)
+
+
+def resolve_pyright_binary(
+    workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_PYRIGHT
+) -> str | None:
+    """Resolve pyright from workspace .venv/bin, PATH, or Homebrew fallback."""
+    return _resolve_python_tool("pyright", workspace_root, homebrew_bin)
+
+
+def _pick_binary(
+    resolver: Callable[[], str | None] | None,
+    default: Callable[[Path], str | None],
+    workspace_root: Path,
+) -> str | None:
+    return resolver() if resolver is not None else default(workspace_root)
 
 
 def _run_ruff_json(
@@ -194,8 +211,8 @@ def check_python_file(
     diff_text: str | None,
     policy: StaticGuardPolicy,
     *,
-    ruff_resolver: Callable[[], str | None] = resolve_ruff_binary,
-    pyright_resolver: Callable[[], str | None] = resolve_pyright_binary,
+    ruff_resolver: Callable[[], str | None] | None = None,
+    pyright_resolver: Callable[[], str | None] | None = None,
     runner: Callable[..., Any] = subprocess.run,
 ) -> tuple[Finding, ...]:
     """Run diff-filtered ruff, optional pyright, and inline type-ignore checks."""
@@ -203,7 +220,7 @@ def check_python_file(
     added_lines = parse_added_line_numbers(diff_text) if diff_text is not None else None
 
     if policy.python_lint_guard:
-        ruff_bin = ruff_resolver()
+        ruff_bin = _pick_binary(ruff_resolver, resolve_ruff_binary, workspace_root)
         if ruff_bin is not None:
             current_ruff = _run_ruff_json(
                 ruff_bin, policy.python_ruff_select, current_source, rel_path, workspace_root, runner
@@ -218,7 +235,7 @@ def check_python_file(
             findings.extend(filter_new_findings(current_ruff, base_ruff))
 
     if policy.python_type_guard:
-        pyright_bin = pyright_resolver()
+        pyright_bin = _pick_binary(pyright_resolver, resolve_pyright_binary, workspace_root)
         if pyright_bin is not None:
             findings.extend(_run_pyright(pyright_bin, rel_path, workspace_root, added_lines, runner))
 
