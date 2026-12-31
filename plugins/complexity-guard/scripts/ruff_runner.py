@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 from typing import Any, cast
 
+from agent_kit_common import resolve_tool_binary
 from complexity_models import Violation
 
 
@@ -18,18 +17,11 @@ HOMEBREW_RUFF = Path("/opt/homebrew/bin/ruff")
 RUFF_RULES = "PLR0912,PLR0911,PLR0915"
 
 
-def _is_executable_file(path: Path) -> bool:
-    return path.is_file() and os.access(path, os.X_OK)
-
-
 def resolve_ruff_binary(
     workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_RUFF
 ) -> str | None:
     """Resolve ruff from workspace .venv/bin, PATH, or Homebrew fallback."""
-    venv_ruff = workspace_root / ".venv" / "bin" / "ruff" if workspace_root else None
-    if venv_ruff is not None and _is_executable_file(venv_ruff):
-        return str(venv_ruff)
-    return shutil.which("ruff") or (str(homebrew_bin) if _is_executable_file(homebrew_bin) else None)
+    return resolve_tool_binary("ruff", workspace_root=workspace_root, homebrew_bin=homebrew_bin)
 
 
 def _pick_ruff_binary(

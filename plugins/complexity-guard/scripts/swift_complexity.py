@@ -7,11 +7,11 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 from typing import Any, cast
 
+from agent_kit_common import resolve_tool_binary
 from complexity_models import FileMetrics, FunctionMetric
 from swift_structure import build_swift_file_metrics
 
@@ -39,12 +39,7 @@ _SWIFTLINT_CC_CONFIG = (
 
 def resolve_swiftlint_binary(homebrew_bin: Path = HOMEBREW_SWIFTLINT) -> str | None:
     """Resolve swiftlint from PATH or Homebrew fallback."""
-    binary = shutil.which("swiftlint")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+    return resolve_tool_binary("swiftlint", homebrew_bin=homebrew_bin)
 
 
 def _decl_short_name(line: str, line_number: int) -> str:

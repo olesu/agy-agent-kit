@@ -273,16 +273,16 @@ class PythonVenvResolverTests(unittest.TestCase):
             non_exec.write_text("", encoding="utf-8")
             non_exec.chmod(0o644)
             fallback = _make_executable(ws / "hb" / "ruff")
-            orig_which = py_guard.shutil.which
+            orig_which = shutil.which
 
             def _no_which(*_args: object, **_kwargs: object) -> None:
                 return None
 
-            py_guard.shutil.which = _no_which
+            shutil.which = _no_which
             try:
                 self.assertEqual(py_guard.resolve_ruff_binary(ws, fallback), str(fallback))
             finally:
-                py_guard.shutil.which = orig_which
+                shutil.which = orig_which
 
     def test_resolve_pyright_binary_prefers_executable_venv_bin(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

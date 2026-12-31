@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -29,16 +30,16 @@ class RuffRunnerVenvTests(unittest.TestCase):
             ws = Path(tmp)
             _make_tool(ws / ".venv" / "bin" / "ruff", executable=False)
             fallback = _make_tool(ws / "hb" / "ruff")
-            orig_which = ruff_runner.shutil.which
+            orig_which = shutil.which
 
             def _no_which(*_args: object, **_kwargs: object) -> None:
                 return None
 
-            ruff_runner.shutil.which = _no_which
+            shutil.which = _no_which
             try:
                 self.assertEqual(ruff_runner.resolve_ruff_binary(ws, fallback), str(fallback))
             finally:
-                ruff_runner.shutil.which = orig_which
+                shutil.which = orig_which
 
     def test_run_ruff_complexity_uses_venv_ruff_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

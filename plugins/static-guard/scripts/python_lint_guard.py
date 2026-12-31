@@ -5,14 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 import io
 import json
-import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tokenize
 from typing import Any, cast
 
+from agent_kit_common import resolve_tool_binary
 from guard_models import (
     Finding,
     StaticGuardPolicy,
@@ -26,33 +25,18 @@ HOMEBREW_PYRIGHT = Path("/opt/homebrew/bin/pyright")
 _TYPE_IGNORE_RE = re.compile(r"#\s*(type|pyright):\s*ignore\b", re.IGNORECASE)
 
 
-def _resolve_python_tool(
-    name: str, workspace_root: Path | None, homebrew_bin: Path
-) -> str | None:
-    if workspace_root is not None:
-        venv_bin = workspace_root / ".venv" / "bin" / name
-        if venv_bin.is_file() and os.access(venv_bin, os.X_OK):
-            return str(venv_bin)
-    found = shutil.which(name)
-    if found:
-        return found
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
-
-
 def resolve_ruff_binary(
     workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_RUFF
 ) -> str | None:
     """Resolve ruff from workspace .venv/bin, PATH, or Homebrew fallback."""
-    return _resolve_python_tool("ruff", workspace_root, homebrew_bin)
+    return resolve_tool_binary("ruff", workspace_root=workspace_root, homebrew_bin=homebrew_bin)
 
 
 def resolve_pyright_binary(
     workspace_root: Path | None = None, homebrew_bin: Path = HOMEBREW_PYRIGHT
 ) -> str | None:
     """Resolve pyright from workspace .venv/bin, PATH, or Homebrew fallback."""
-    return _resolve_python_tool("pyright", workspace_root, homebrew_bin)
+    return resolve_tool_binary("pyright", workspace_root=workspace_root, homebrew_bin=homebrew_bin)
 
 
 def _pick_binary(

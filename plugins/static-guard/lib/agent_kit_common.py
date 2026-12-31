@@ -7,6 +7,7 @@ import glob
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -23,17 +24,11 @@ DRIVE_ATDD_GLOB = os.path.expanduser(
 REPO_CONFIG_RELPATH = Path(".agents/project.json")
 DEFAULT_TODO_FILE = "todo.md"
 _MARKDOWNLINT_CONFIG_NAMES = (
-    ".markdownlint-cli2.jsonc",
-    ".markdownlint-cli2.yaml",
-    ".markdownlint-cli2.cjs",
-    ".markdownlint-cli2.mjs",
-    ".markdownlint.jsonc",
-    ".markdownlint.json",
-    ".markdownlint.yaml",
-    ".markdownlint.yml",
-    ".markdownlint.cjs",
-    ".markdownlint.mjs",
+    ".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml", ".markdownlint-cli2.cjs",
+    ".markdownlint-cli2.mjs", ".markdownlint.jsonc", ".markdownlint.json",
+    ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint.cjs", ".markdownlint.mjs",
 )
+_VALID_TODO_RE = re.compile(r"^(?!.*\.\.)[^./\\][^/\\]*\.md\Z", re.DOTALL)
 _EXTERNAL_MD_DEFAULT_CONFIG = {
     "MD013": {"line_length": 80, "tables": False, "code_blocks": False}
 }
@@ -58,11 +53,23 @@ def bootstrap_lib_path(script_file: str) -> Path:
     )
 
 
+def _exec_file(path: Path | None) -> str | None:
+    if path is not None and path.is_file() and os.access(path, os.X_OK):
+        return str(path)
+    return None
+
+
+def resolve_tool_binary(
+    name: str, *, workspace_root: Path | None = None, homebrew_bin: Path | None = None
+) -> str | None:
+    """Resolve a CLI tool from optional workspace .venv/bin, PATH, or Homebrew."""
+    venv = workspace_root / ".venv" / "bin" / name if workspace_root is not None else None
+    return _exec_file(venv) or shutil.which(name) or _exec_file(homebrew_bin)
+
+
 def resolve_git_binary(homebrew_git: Path = HOMEBREW_GIT) -> str:
     """Prefer Homebrew git so sandboxed checks avoid xcode-select shims."""
-    if homebrew_git.is_file() and os.access(homebrew_git, os.X_OK):
-        return str(homebrew_git)
-    return "git"
+    return _exec_file(homebrew_git) or "git"
 
 
 def run_git(args: list[str], cwd: Path) -> tuple[int, str, str]:
@@ -101,31 +108,18 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
 
 
 def _extract_todo_candidate(
-    repo_config: Mapping[str, object] | None,
-    override: str | None,
-    default: str,
+    repo_config: Mapping[str, object] | None, override: str | None, default: str
 ) -> str:
-    if override is not None:
-        candidate = override.strip()
-        if not candidate:
-            raise ValueError(
-                "Invalid todo_file '': must be a single .md filename without paths."
-            )
-        return candidate
-    raw = repo_config.get("todo_file") if repo_config is not None else None
+    raw: object = override if override is not None else (repo_config or {}).get("todo_file")
     if raw is None:
         return default
     if not isinstance(raw, str) or not raw.strip():
-        raise ValueError(
-            f"Invalid todo_file {raw!r}: must be a non-empty .md filename."
-        )
+        raise ValueError(f"Invalid todo_file {raw!r}: must be a non-empty .md filename.")
     return raw.strip()
 
 
 def _is_valid_todo_filename(candidate: str) -> bool:
-    if any(token in candidate for token in ("/", "\\", "..")):
-        return False
-    return not candidate.startswith(".") and candidate.endswith(".md")
+    return bool(_VALID_TODO_RE.match(candidate))
 
 
 def resolve_todo_filename(
@@ -218,16 +212,9 @@ def resolve_drive_folders(
     )
 
 
-def resolve_markdownlint_binary(
-    homebrew_bin: Path = HOMEBREW_MARKDOWNLINT,
-) -> str | None:
+def resolve_markdownlint_binary(homebrew_bin: Path = HOMEBREW_MARKDOWNLINT) -> str | None:
     """Resolve markdownlint-cli2 from PATH or Homebrew fallback."""
-    binary = shutil.which("markdownlint-cli2")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+    return resolve_tool_binary("markdownlint-cli2", homebrew_bin=homebrew_bin)
 
 
 def _find_markdownlint_config(directory: Path) -> Path | None:

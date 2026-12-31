@@ -293,5 +293,38 @@ class AgentKitCommonTests(unittest.TestCase):
             self.assertTrue(captured[2][3])
 
 
+class ResolveToolBinaryTests(unittest.TestCase):
+    def test_resolve_tool_binary_prefers_executable_venv_bin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            venv_bin = ws / ".venv" / "bin" / "my-tool"
+            venv_bin.parent.mkdir(parents=True)
+            venv_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            venv_bin.chmod(0o755)
+            self.assertEqual(
+                common.resolve_tool_binary("my-tool", workspace_root=ws),
+                str(venv_bin),
+            )
+
+    def test_resolve_tool_binary_falls_back_to_homebrew_when_not_on_path(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            hb_bin = Path(tmp) / "my-tool"
+            hb_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            hb_bin.chmod(0o755)
+            orig_which = common.shutil.which
+
+            def _no_which(*_args: object, **_kwargs: object) -> None:
+                return None
+
+            common.shutil.which = _no_which
+            try:
+                self.assertEqual(
+                    common.resolve_tool_binary("my-tool", homebrew_bin=hb_bin),
+                    str(hb_bin),
+                )
+            finally:
+                common.shutil.which = orig_which
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 from typing import Any, cast
 
+from agent_kit_common import resolve_tool_binary
 from guard_models import (
     Finding,
     StaticGuardPolicy,
@@ -26,12 +26,7 @@ _DISABLE_RE = re.compile(r"^\s*#\s*shellcheck\s+disable=")
 
 def resolve_shellcheck_binary(homebrew_bin: Path = HOMEBREW_SHELLCHECK) -> str | None:
     """Resolve shellcheck from PATH or Homebrew fallback."""
-    binary = shutil.which("shellcheck")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+    return resolve_tool_binary("shellcheck", homebrew_bin=homebrew_bin)
 
 
 def resolve_bash_binary() -> str:

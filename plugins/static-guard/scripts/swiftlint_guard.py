@@ -6,10 +6,10 @@ from collections.abc import Callable
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 from typing import Any, cast
 
+from agent_kit_common import resolve_tool_binary
 from guard_models import Finding, StaticGuardPolicy
 from guard_state import is_inside
 
@@ -21,12 +21,7 @@ SWIFTLINT_CONFIG_NAMES = (".swiftlint.yml", ".swiftlint.yaml")
 
 def resolve_swiftlint_binary(homebrew_bin: Path = HOMEBREW_SWIFTLINT) -> str | None:
     """Resolve swiftlint from PATH or Homebrew fallback."""
-    binary = shutil.which("swiftlint")
-    if binary:
-        return binary
-    if homebrew_bin.is_file() and os.access(homebrew_bin, os.X_OK):
-        return str(homebrew_bin)
-    return None
+    return resolve_tool_binary("swiftlint", homebrew_bin=homebrew_bin)
 
 
 def has_swiftlint_config(file_path: Path, workspace_root: Path) -> bool:
