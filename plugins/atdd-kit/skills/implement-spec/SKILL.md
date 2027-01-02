@@ -258,6 +258,7 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
        `atdd-review`) **in parallel** in the same turn.
    - Stop and present results for human review. When the completed change is
      the final slice of a `three-amigos-*.md` workshop doc, remind the user
-     (or offer to flip it to `Status: done` via `save_workshop_doc` with
-     `overwrite: true`) so future `whats-next` runs summarize it instead of
-     dumping it in full.
+     to check `README.md` and example configs for drift (if CLI flags, schemas,
+     or UI keybindings changed) and offer to flip the workshop doc to
+     `Status: done` via `save_workshop_doc` with `overwrite: true` so future
+     `whats-next` runs summarize it instead of dumping it in full.

@@ -23,7 +23,7 @@ state.
 2. Treat any caller-supplied pre-review bundle file path (or inline diff and
    gate report) as primary input—do not re-run `git diff` or gate scripts
    unless omitted—reading full files only when surrounding context is needed.
-3. Evaluate across four axes (applying repo rules and any caller-supplied
+3. Evaluate across five axes (applying repo rules and any caller-supplied
    workflow standards):
    - **Architecture & Boundaries:** Verify layer isolation, Separation of
      Concerns, Functional Core / Imperative Shell decomposition, thin
@@ -31,8 +31,11 @@ state.
      constraints (Python/Swift Hexagonal import rules are enforced
      deterministically by `static-guard`).
    - **Correctness, Concurrency & Security:** Check concurrency safety, wrapped
-     boundary errors, safe protocol error handling, cancellation handling,
-     minimal DTO decoding, auth request caching, and secret redaction.
+     boundary errors, complete text-read boundary exceptions (e.g.,
+     `UnicodeDecodeError` alongside `OSError`), unescaped dynamic text in
+     markup-aware views (e.g., `markup=False` or explicit escaping), safe
+     protocol error handling, cancellation handling, minimal DTO decoding, auth
+     request caching, and secret redaction.
    - **Simplicity & YAGNI:** Focus on judgment-based design concerns—unnecessary
      abstractions, speculative code, leaky seams, and bundled responsibilities
      in large/growing production or test-infrastructure files (complexity
@@ -43,6 +46,8 @@ state.
      DRY helpers; for E2E and mocked-boundary tests, verify live-config
      fallbacks are overridden and teardown runs in LIFO order (clients before
      local servers).
+   - **Docs & Config Alignment:** Flag `README.md` or example-config drift when
+     CLI flags, schemas, or UI keybindings change.
 
 ## Output Format
 
