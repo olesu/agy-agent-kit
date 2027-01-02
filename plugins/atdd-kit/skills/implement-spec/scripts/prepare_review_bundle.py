@@ -211,6 +211,7 @@ def _routing_json(mode: str, gate_passed: bool, output_path: Path | None, routin
             "mode": mode, "gate_passed": gate_passed, "bundle_path": str(output_path) if output_path is not None else None,
             "needs_refactorer": routing.needs_refactorer, "refactorer_reason": routing.refactorer_reason,
             "needs_atdd_reviewer": routing.needs_atdd_reviewer, "atdd_reviewer_reason": routing.atdd_reviewer_reason,
+            "atdd_reviewer_model": routing.atdd_reviewer_model, "atdd_reviewer_model_reason": routing.atdd_reviewer_model_reason,
             "code_reviewer_model": routing.code_reviewer_model, "code_reviewer_reason": routing.code_reviewer_reason,
             "files_by_layer": {k: list(v) for k, v in routing.files_by_layer.items()},
             "inline_diff_files": list(routing.inline_diff_files), "stat_only_test_files": list(routing.stat_only_test_files),

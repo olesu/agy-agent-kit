@@ -226,9 +226,10 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
 3. **Single Full Verification + Layer-Diff Gate + Pre-Review Bundle:**
    - Run the repository's full verification script **once**, then run
      `prepare_review_bundle.py` (which executes the Layer-Diff Gate, computes
-     deterministic `needs_refactorer`, `needs_atdd_reviewer`, and
-     `code_reviewer_model` routing, splits large mechanical test `--stat`
-     summaries, includes untracked files, and writes a shared bundle file):
+     deterministic `needs_refactorer`, `needs_atdd_reviewer`,
+     `atdd_reviewer_model`, and `code_reviewer_model` routing, splits large
+     mechanical test `--stat` summaries, includes untracked files, and writes
+     a shared bundle file):
 
      ```sh
      python3 -B ~/.gemini/config/plugins/atdd-kit/skills/implement-spec/scripts/prepare_review_bundle.py --repo <path> --mode <mode> [--staged|--staged-only] [--allow-protected <exact-path>] --output <artifact-dir>/scratch/review-bundle.md
@@ -252,9 +253,9 @@ Follow the matching escalation level (**Silent Proceed, Loud Escalate**):
      follow the routing printed by `prepare_review_bundle.py`:
      - Invoke `code-reviewer` (`Model` set to `code_reviewer_model`: `"flash"`
        or `"inherit"`) against `GEMINI.md`.
-     - When `needs_atdd_reviewer` is `true`, invoke `atdd-reviewer`
-       (`Model: "flash"`, following `atdd-review`) **in parallel** in the same
-       turn.
+     - When `needs_atdd_reviewer` is `true`, invoke `atdd-reviewer` (`Model`
+       set to `atdd_reviewer_model`: `"flash"` or `"inherit"`, following
+       `atdd-review`) **in parallel** in the same turn.
    - Stop and present results for human review. When the completed change is
      the final slice of a `three-amigos-*.md` workshop doc, remind the user
      (or offer to flip it to `Status: done` via `save_workshop_doc` with

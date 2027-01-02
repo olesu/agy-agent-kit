@@ -130,6 +130,39 @@ class ReviewRoutingTests(unittest.TestCase):
         routing = review_routing.compute_review_routing(result, {})
         self.assertTrue(routing.needs_atdd_reviewer)
 
+    def test_atdd_reviewer_model_stays_flash_for_focused_atdd_diff(self) -> None:
+        result = _gate_result(
+            "vertical",
+            (_decision("tests/dsl/app_dsl.py", "dsl"), _decision("Sources/Domain/Core.swift", "domain")),
+        )
+        churn = {
+            "tests/dsl/app_dsl.py": review_routing.FileChurn(25, 5),
+            "Sources/Domain/Core.swift": review_routing.FileChurn(240, 10),
+        }
+        routing = review_routing.compute_review_routing(result, churn)
+        self.assertEqual(routing.atdd_reviewer_model, "flash")
+        self.assertIn("focused", routing.atdd_reviewer_model_reason)
+
+    def test_atdd_reviewer_model_escalates_to_inherit_on_large_atdd_churn(self) -> None:
+        result = _gate_result("vertical", (_decision("tests/dsl/app_dsl.py", "dsl"),))
+        churn = {"tests/dsl/app_dsl.py": review_routing.FileChurn(130, 20)}
+        routing = review_routing.compute_review_routing(result, churn)
+        self.assertEqual(routing.atdd_reviewer_model, "inherit")
+        self.assertIn("150 >= 150", routing.atdd_reviewer_model_reason)
+
+    def test_atdd_reviewer_model_escalates_to_inherit_on_multi_file_atdd_diff(self) -> None:
+        decisions = tuple(_decision(f"tests/steps/s{i}.py", "steps") for i in range(4))
+        routing = review_routing.compute_review_routing(_gate_result("vertical", decisions), {})
+        self.assertEqual(routing.atdd_reviewer_model, "inherit")
+        self.assertIn("4 >= 4", routing.atdd_reviewer_model_reason)
+
+    def test_routing_summary_includes_atdd_reviewer_model(self) -> None:
+        result = _gate_result("vertical", (_decision("tests/dsl/app_dsl.py", "dsl"),))
+        routing = review_routing.compute_review_routing(result, {})
+        summary = review_routing.format_routing_summary(routing, mode="vertical", gate_passed=True)
+        self.assertIn("`atdd_reviewer_model`: `flash`", summary)
+        self.assertIn("focused ATDD diff", summary)
+
     def test_routing_selects_inherit_model_for_adapter_or_large_diff(self) -> None:
         adapter_res = _gate_result(
             "adapter", (_decision("Sources/Adapters/HttpClient.swift", "adapters"),)
@@ -241,6 +274,8 @@ class PrepareReviewBundleTests(unittest.TestCase):
             data = json.loads(out.getvalue())
             self.assertFalse(data["gate_passed"])
             self.assertEqual(data["code_reviewer_model"], "inherit")
+            self.assertEqual(data["atdd_reviewer_model"], "flash")
+            self.assertIn("atdd_reviewer_model_reason", data)
             self.assertIn("adapters", data["files_by_layer"])
 
     def test_prepare_review_bundle_script_is_executable(self) -> None:

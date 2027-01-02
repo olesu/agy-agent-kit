@@ -6,12 +6,18 @@ import ast
 from fnmatch import fnmatch
 from pathlib import PurePosixPath
 import re
+import sys
 
 from guard_models import Finding
 
 
 _SPEC_GLOBS = ("*.feature", "Tests/Specs/**", "tests/specs/**", "*Spec.swift", "*Specs.swift")
 _DSL_GLOBS = ("Tests/Dsl/**", "tests/dsl/**", "*DSL.swift", "*_dsl.py")
+_STEP_GLOBS = ("tests/steps/**", "Tests/Steps/**", "*_steps.py")
+_STEP_FORBIDDEN_STDLIB = frozenset({"sqlite3", "subprocess", "urllib"})
+_STEP_ALLOWED_THIRD_PARTY = frozenset(
+    {"pytest", "pytest_bdd", "behave", "unittest", "hamcrest", "hypothesis"}
+)
 _SWIFT_TEST_DRIVER_GLOBS = (
     "Tests/**",
     "UITests/**",
@@ -44,6 +50,9 @@ _DSL_LEAK_TOKENS = (
     "aiohttp",
     "playwright",
     "selenium",
+    "textual",
+    "sqlite3",
+    "subprocess",
     "json.loads",
     "json.dumps",
     "http://",
@@ -81,6 +90,11 @@ def is_spec_path(rel_path: str) -> bool:
 def is_dsl_path(rel_path: str) -> bool:
     """Return True for ATDD DSL files."""
     return _matches_any(rel_path, _DSL_GLOBS)
+
+
+def is_step_path(rel_path: str) -> bool:
+    """Return True for Python ATDD step-definition files."""
+    return _norm(rel_path).lower().endswith(".py") and _matches_any(rel_path, _STEP_GLOBS)
 
 
 def is_swift_test_or_driver_path(rel_path: str) -> bool:
@@ -163,6 +177,77 @@ def _check_dsl_leaks(rel_path: str, source: str, added: set[int] | None) -> list
     return hits
 
 
+def _resolve_step_import_target(rel_path: str, module: str | None, level: int) -> str:
+    pkg_parts = PurePosixPath(_norm(rel_path)).parts[:-1]
+    up = level - 1
+    if up > len(pkg_parts):
+        return module or ""
+    kept = list(pkg_parts[: len(pkg_parts) - up])
+    if module:
+        kept.extend(module.split("."))
+    return ".".join(kept)
+
+
+def _format_from_alias(base: str, alias_name: str) -> str:
+    if alias_name == "*":
+        return base
+    return f"{base}.{alias_name}" if base else alias_name
+
+
+def _step_import_targets(node: ast.Import | ast.ImportFrom, rel_path: str) -> list[str]:
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    base = (
+        _resolve_step_import_target(rel_path, node.module, node.level)
+        if node.level > 0
+        else (node.module or "")
+    )
+    return [name for alias in node.names if (name := _format_from_alias(base, alias.name))]
+
+
+def _is_allowed_step_import(target: str) -> bool:
+    parts = target.split(".")
+    root = parts[0]
+    if root in sys.stdlib_module_names:
+        return root not in _STEP_FORBIDDEN_STDLIB
+    if root in _STEP_ALLOWED_THIRD_PARTY:
+        return True
+    if root == "tests":
+        return len(parts) > 1 and parts[1] in {"dsl", "steps"}
+    return False
+
+
+def _step_node_findings(
+    node: ast.Import | ast.ImportFrom, rel_path: str
+) -> list[Finding]:
+    return [
+        Finding(
+            "test-integrity",
+            node.lineno,
+            "step-import-leak",
+            f"Step file imports `{target}`; delegate through the DSL instead.",
+        )
+        for target in _step_import_targets(node, rel_path)
+        if not _is_allowed_step_import(target)
+    ]
+
+
+def _check_step_file_imports(
+    rel_path: str, source: str, added: set[int] | None
+) -> list[Finding]:
+    if not is_step_path(rel_path):
+        return []
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    hits: list[Finding] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and _is_added(node.lineno, added):
+            hits.extend(_step_node_findings(node, rel_path))
+    return hits
+
+
 def _check_swift_blanket_catch(source: str, added: set[int] | None) -> list[Finding]:
     hits: list[Finding] = []
     for line_no, raw in enumerate(source.splitlines(), start=1):
@@ -195,6 +280,7 @@ def check_atdd_integrity(
             findings.extend(_check_python_specs(current_source, added_lines))
     if is_dsl_path(rel_path):
         findings.extend(_check_dsl_leaks(rel_path, current_source, added_lines))
+    findings.extend(_check_step_file_imports(rel_path, current_source, added_lines))
     if is_swift_test_or_driver_path(rel_path):
         findings.extend(_check_swift_blanket_catch(current_source, added_lines))
     return tuple(findings)
@@ -204,5 +290,6 @@ __all__ = [
     "check_atdd_integrity",
     "is_dsl_path",
     "is_spec_path",
+    "is_step_path",
     "is_swift_test_or_driver_path",
 ]

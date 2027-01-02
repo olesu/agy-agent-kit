@@ -20,6 +20,8 @@ TEST_STAT_FILE_THRESHOLD = 4
 TEST_STAT_LINE_THRESHOLD = 120
 INHERIT_CHURN_THRESHOLD = 200
 INHERIT_INLINE_FILE_THRESHOLD = 6
+ATDD_INHERIT_CHURN_THRESHOLD = 150
+ATDD_INHERIT_FILE_THRESHOLD = 4
 
 ReviewerModel = Literal["flash", "inherit"]
 
@@ -46,6 +48,8 @@ class ReviewRouting:
     refactorer_reason: str
     needs_atdd_reviewer: bool
     atdd_reviewer_reason: str
+    atdd_reviewer_model: ReviewerModel
+    atdd_reviewer_model_reason: str
     code_reviewer_model: ReviewerModel
     code_reviewer_reason: str
     files_by_layer: dict[str, tuple[str, ...]]
@@ -157,6 +161,19 @@ def _partition_files(
     return tuple(sorted((*tracked_other, *tracked_tests))), (), tuple(sorted(untracked))
 
 
+def _decide_atdd_reviewer_model(
+    decisions: tuple[check_layer_diff.FileDecision, ...],
+    churn_by_file: Mapping[str, FileChurn],
+) -> tuple[ReviewerModel, str]:
+    atdd_paths = [d.path for d in decisions if _is_atdd_decision(d)]
+    atdd_churn = sum(churn_by_file.get(p, FileChurn(0, 0)).total for p in atdd_paths)
+    if atdd_churn >= ATDD_INHERIT_CHURN_THRESHOLD:
+        return "inherit", f"large ATDD diff ({atdd_churn} >= {ATDD_INHERIT_CHURN_THRESHOLD} lines)"
+    if len(atdd_paths) >= ATDD_INHERIT_FILE_THRESHOLD:
+        return "inherit", f"multi-file ATDD diff ({len(atdd_paths)} >= {ATDD_INHERIT_FILE_THRESHOLD} ATDD files)"
+    return "flash", "focused ATDD diff"
+
+
 def _decide_code_reviewer_model(
     files_by_layer: Mapping[str, tuple[str, ...]],
     inline_count: int,
@@ -188,26 +205,20 @@ def compute_review_routing(
         result.mode, result.decisions, files_by_layer, total_churn
     )
     needs_atdd, atdd_reason = _decide_atdd_reviewer(result.decisions)
+    atdd_model, atdd_model_reason = _decide_atdd_reviewer_model(result.decisions, churn_by_file)
     inline_files, stat_test_files, untracked_files = _partition_files(
-        result.decisions,
-        churn_by_file,
+        result.decisions, churn_by_file,
         test_stat_file_threshold=test_stat_file_threshold,
         test_stat_line_threshold=test_stat_line_threshold,
     )
-    model, model_reason = _decide_code_reviewer_model(
-        files_by_layer, len(inline_files), total_churn
-    )
+    model, model_reason = _decide_code_reviewer_model(files_by_layer, len(inline_files), total_churn)
     return ReviewRouting(
-        needs_refactorer=needs_refactorer,
-        refactorer_reason=refactorer_reason,
-        needs_atdd_reviewer=needs_atdd,
-        atdd_reviewer_reason=atdd_reason,
-        code_reviewer_model=model,
-        code_reviewer_reason=model_reason,
-        files_by_layer=files_by_layer,
-        inline_diff_files=inline_files,
-        stat_only_test_files=stat_test_files,
-        untracked_files=untracked_files,
+        needs_refactorer=needs_refactorer, refactorer_reason=refactorer_reason,
+        needs_atdd_reviewer=needs_atdd, atdd_reviewer_reason=atdd_reason,
+        atdd_reviewer_model=atdd_model, atdd_reviewer_model_reason=atdd_model_reason,
+        code_reviewer_model=model, code_reviewer_reason=model_reason,
+        files_by_layer=files_by_layer, inline_diff_files=inline_files,
+        stat_only_test_files=stat_test_files, untracked_files=untracked_files,
         total_churn=total_churn,
     )
 
@@ -225,6 +236,7 @@ def _format_routing_lines(
         f"- Total churn: `{routing.total_churn}` lines",
         f"- `needs_refactorer`: `{str(routing.needs_refactorer).lower()}` ({routing.refactorer_reason})",
         f"- `needs_atdd_reviewer`: `{str(routing.needs_atdd_reviewer).lower()}` ({routing.atdd_reviewer_reason})",
+        f"- `atdd_reviewer_model`: `{routing.atdd_reviewer_model}` ({routing.atdd_reviewer_model_reason})",
         f"- `code_reviewer_model`: `{routing.code_reviewer_model}` ({routing.code_reviewer_reason})",
     ]
     if bundle_path is not None:
@@ -261,37 +273,14 @@ def render_review_bundle(
 ) -> str:
     """Render the complete shared markdown bundle for review subagents."""
     lines = [
-        "# Pre-Review Bundle",
-        "",
-        "## Routing Decision",
-        "",
+        "# Pre-Review Bundle", "", "## Routing Decision", "",
         *_format_routing_lines(routing, mode=mode, gate_passed=gate_passed),
-        "",
-        "## Layer-Diff Gate",
-        "",
-        "```text",
-        gate_report.rstrip() or "(empty)",
-        "```",
-        "",
-        "## Diff Stat",
-        "",
-        "```text",
-        diff_stat.rstrip() or "(none)",
-        "```",
-        "",
-        "## Mechanical Test Changes (--stat)",
-        "",
-        "```text",
-        test_stat.rstrip() or "(inlined below or none)",
-        "```",
-        "",
-        "## Inline Diff",
-        "",
-        "```diff",
-        inline_diff.rstrip() or "(none)",
-        "```",
-        "",
-        "## Untracked Files",
+        "", "## Layer-Diff Gate", "", "```text", gate_report.rstrip() or "(empty)", "```",
+        "", "## Diff Stat", "", "```text", diff_stat.rstrip() or "(none)", "```",
+        "", "## Mechanical Test Changes (--stat)", "", "```text",
+        test_stat.rstrip() or "(inlined below or none)", "```",
+        "", "## Inline Diff", "", "```diff", inline_diff.rstrip() or "(none)", "```",
+        "", "## Untracked Files",
     ]
     if not untracked_contents:
         lines.extend(["", "(none)"])
@@ -302,20 +291,10 @@ def render_review_bundle(
 
 
 __all__ = [
-    "ATDD_LAYERS",
-    "INHERIT_CHURN_THRESHOLD",
-    "INHERIT_INLINE_FILE_THRESHOLD",
-    "MECHANICAL_TEST_LAYERS",
-    "PRODUCTION_LAYERS",
-    "REFACTOR_TRIVIAL_MAX_LINES",
-    "TEST_ROOT_BASENAMES",
-    "TEST_STAT_FILE_THRESHOLD",
-    "TEST_STAT_LINE_THRESHOLD",
-    "FileChurn",
-    "ReviewerModel",
-    "ReviewRouting",
-    "compute_review_routing",
-    "format_routing_summary",
-    "parse_numstat",
-    "render_review_bundle",
+    "ATDD_INHERIT_CHURN_THRESHOLD", "ATDD_INHERIT_FILE_THRESHOLD", "ATDD_LAYERS",
+    "INHERIT_CHURN_THRESHOLD", "INHERIT_INLINE_FILE_THRESHOLD",
+    "MECHANICAL_TEST_LAYERS", "PRODUCTION_LAYERS", "REFACTOR_TRIVIAL_MAX_LINES",
+    "TEST_ROOT_BASENAMES", "TEST_STAT_FILE_THRESHOLD", "TEST_STAT_LINE_THRESHOLD",
+    "FileChurn", "ReviewerModel", "ReviewRouting", "compute_review_routing",
+    "format_routing_summary", "parse_numstat", "render_review_bundle",
 ]

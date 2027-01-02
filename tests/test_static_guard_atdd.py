@@ -360,6 +360,53 @@ class AtddIntegrityChecksTests(unittest.TestCase):
         )
         self.assertEqual(_codes(res), ["test-swallow"])
 
+    def test_detects_textual_sqlite3_and_subprocess_in_python_dsl(self) -> None:
+        src = "import textual\nimport sqlite3\nimport subprocess\n"
+        res = integrity_guard.check_test_integrity(
+            "tests/dsl/app_dsl.py", src, None, models.StaticGuardPolicy()
+        )
+        self.assertEqual([(f.code, f.line) for f in res], [("dsl-leak", 1), ("dsl-leak", 2), ("dsl-leak", 3)])
+
+    def test_step_file_blocks_driver_doubles_prod_and_io_imports(self) -> None:
+        src = "\n".join([
+            "from tests.driver import harness",
+            "from tests.doubles import fake_store",
+            "from ..driver import env",
+            "from janitor.models import Item",
+            "import janitor",
+            "import sqlite3",
+            "import subprocess",
+        ]) + "\n"
+        res = integrity_guard.check_test_integrity(
+            "tests/steps/test_flow.py", src, None, models.StaticGuardPolicy()
+        )
+        self.assertEqual([f.line for f in res], [1, 2, 3, 4, 5, 6, 7])
+        self.assertTrue(all(f.code == "step-import-leak" for f in res))
+
+    def test_step_file_allows_bdd_stdlib_and_dsl_imports(self) -> None:
+        src = "\n".join([
+            "from __future__ import annotations",
+            "from pathlib import Path",
+            "from typing import Any",
+            "import pytest",
+            "from pytest_bdd import given",
+            "from tests.dsl import app_dsl",
+            "from tests.steps import shared",
+            "from ..dsl import helpers",
+        ]) + "\n"
+        res = integrity_guard.check_test_integrity(
+            "tests/steps/test_flow.py", src, None, models.StaticGuardPolicy()
+        )
+        self.assertEqual(res, ())
+
+    def test_step_file_import_check_only_flags_added_lines(self) -> None:
+        src = "import janitor\nimport sqlite3\n"
+        diff = "@@ -1,1 +1,2 @@\n import janitor\n+import sqlite3\n"
+        res = integrity_guard.check_test_integrity(
+            "tests/steps/test_flow.py", src, diff, models.StaticGuardPolicy()
+        )
+        self.assertEqual([(f.code, f.line) for f in res], [("step-import-leak", 2)])
+
 
 if __name__ == "__main__":
     unittest.main()
