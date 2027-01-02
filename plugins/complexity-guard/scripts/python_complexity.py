@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import io
+import tokenize
 
 from complexity_models import FileMetrics, FunctionMetric, TypeMetric
 
@@ -252,13 +254,27 @@ def _collect_functions(
             _collect_functions(child, prefix, out)
 
 
-def count_python_code_lines(source: str) -> int:
-    """Count non-blank lines that do not start with a comment marker."""
+def _is_logical_line_token(tok: tokenize.TokenInfo) -> bool:
+    return tok.type == tokenize.NEWLINE or (
+        tok.type == tokenize.OP and tok.string == ";"
+    )
+
+
+def _count_physical_code_lines(source: str) -> int:
     return sum(
         1
         for line in source.splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     )
+
+
+def count_python_code_lines(source: str) -> int:
+    """Count logical statements using tokenize, falling back to physical NLOC."""
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        return sum(1 for tok in tokens if _is_logical_line_token(tok))
+    except (tokenize.TokenError, IndentationError):
+        return _count_physical_code_lines(source)
 
 
 def analyze_python_source(source: str) -> FileMetrics | None:
@@ -269,9 +285,11 @@ def analyze_python_source(source: str) -> FileMetrics | None:
         return None
     metrics: list[FunctionMetric] = []
     _collect_functions(tree, (), metrics)
+    branch_points = sum(m.cyclomatic - 1 for m in metrics)
+    total_cc = 1 + branch_points if metrics else 0
     return FileMetrics(
         functions=tuple(metrics),
-        total_cyclomatic=sum(m.cyclomatic for m in metrics),
+        total_cyclomatic=total_cc,
         types=_collect_top_level_types(tree),
         code_lines=count_python_code_lines(source),
     )

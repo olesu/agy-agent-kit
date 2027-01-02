@@ -97,6 +97,40 @@ class PythonStructureTests(unittest.TestCase):
         src = "# header\n\nx = 1\n  # indented comment\ny = 2\n"
         self.assertEqual(py_cc.count_python_code_lines(src), 2)
 
+    def test_nloc_counts_wrapped_expression_as_one_logical_line(self) -> None:
+        src = "items = (\n    1,\n    2,\n    3,\n)\n"
+        self.assertEqual(py_cc.count_python_code_lines(src), 1)
+
+    def test_nloc_counts_semicolon_statements_separately(self) -> None:
+        self.assertEqual(py_cc.count_python_code_lines("a = 1; b = 2\n"), 2)
+
+    def test_total_cyclomatic_ignores_extra_straight_line_helpers(self) -> None:
+        single = "def run(x):\n    return x\n"
+        split = (
+            "def _a(x):\n    return x\n"
+            "def _b(x):\n    return x\n"
+            "def run(x):\n    return _b(_a(x))\n"
+        )
+        m_single = py_cc.analyze_python_source(single)
+        m_split = py_cc.analyze_python_source(split)
+        assert m_single is not None and m_split is not None
+        self.assertEqual(m_single.total_cyclomatic, 1)
+        self.assertEqual(m_split.total_cyclomatic, 1)
+
+    def test_total_cyclomatic_increases_by_one_per_branch(self) -> None:
+        src = (
+            "def a(x):\n    return 1 if x else 0\n"
+            "def b(y):\n    return 2 if y else 0\n"
+        )
+        metrics = py_cc.analyze_python_source(src)
+        assert metrics is not None
+        self.assertEqual(metrics.total_cyclomatic, 3)
+
+    def test_total_cyclomatic_is_zero_without_functions(self) -> None:
+        metrics = py_cc.analyze_python_source("VALUE = 1\n")
+        assert metrics is not None
+        self.assertEqual(metrics.total_cyclomatic, 0)
+
 
 class SwiftStructureTests(unittest.TestCase):
     def test_merges_same_file_extension_and_exempts_small_error_enum(self) -> None:
@@ -119,7 +153,7 @@ class SwiftStructureTests(unittest.TestCase):
         self.assertEqual(sum(1 for t in metrics.types if t.substantive), 1)
         self.assertFalse(types["ServiceError"].substantive)
         self.assertEqual((types["Service"].wmc, types["Service"].method_count), (3, 2))
-        self.assertEqual(metrics.total_cyclomatic, 3)
+        self.assertEqual(metrics.total_cyclomatic, 2)
 
     def test_counts_multiple_substantive_classes_and_actors(self) -> None:
         src = (
@@ -155,6 +189,10 @@ class SwiftStructureTests(unittest.TestCase):
         assert metrics is not None
         ty = _type_map(metrics)["Demo"]
         self.assertEqual((ty.wmc, ty.method_count), (3, 2))
+
+    def test_empty_swift_file_has_zero_total_cyclomatic(self) -> None:
+        metrics = sw_struct.build_swift_file_metrics("// empty\n", ())
+        self.assertEqual(metrics.total_cyclomatic, 0)
 
 
 class StructuralEvaluationTests(unittest.TestCase):

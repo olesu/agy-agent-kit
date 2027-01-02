@@ -175,6 +175,15 @@ def _compute_type_metrics(
     return tuple(metrics)
 
 
+def _compute_total_cyclomatic(
+    branching_functions: tuple[FunctionMetric, ...],
+    total_declared: int,
+) -> int:
+    if total_declared == 0 and not branching_functions:
+        return 0
+    return 1 + sum(fn.cyclomatic - 1 for fn in branching_functions)
+
+
 def build_swift_file_metrics(
     source: str,
     branching_functions: tuple[FunctionMetric, ...],
@@ -190,8 +199,7 @@ def build_swift_file_metrics(
         + unmatched_ext_methods
         + state.free_funcs
     )
-    straight_line = max(total_declared - len(branching_functions), 0)
-    total_cc = sum(fn.cyclomatic for fn in branching_functions) + straight_line
+    total_cc = _compute_total_cyclomatic(branching_functions, total_declared)
     return FileMetrics(
         functions=branching_functions,
         total_cyclomatic=total_cc,

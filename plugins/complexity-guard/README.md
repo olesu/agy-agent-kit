@@ -10,10 +10,11 @@ inline-suppression blocks on Python (`.py`) and Swift (`.swift`) edits.
   workspace (excluding Antigravity artifacts). Disable per repository via
   `.agents/project.json` (`"complexity_guard": {"enabled": false}`).
 - **Python analysis**: Pure stdlib `ast` computes 1-based McCabe cyclomatic
-  complexity, Sonar-style cognitive complexity, top-level class WMC/method
-  counts, substantive top-level class count, and code lines (NLOC). If `ruff`
-  is installed, diff-filtered `PLR0912`, `PLR0911`, and `PLR0915` checks run
-  too.
+  complexity, branch-based file total CC (`1 + sum(cc - 1)`), Sonar-style
+  cognitive complexity, top-level class WMC/method counts, substantive
+  top-level class count, and logical statement count (NLOC via `tokenize`). If
+  `ruff` is installed, diff-filtered `PLR0912`, `PLR0911`, and `PLR0915` checks
+  run too.
 - **Swift analysis**: Runs `swiftlint lint --quiet --no-cache --reporter json`
   with a temporary config (`warning: 0`) and merges SwiftLint's branching
   counts with a comment/string-aware structural scanner for NLOC, top-level
