@@ -258,7 +258,9 @@ def handle_stop(
     return {
         "decision": "continue",
         "reason": (
-            "Complexity violations remain in edited file(s). " + "Simplify them before finishing:\n\n" + "\n\n".join(blocks)
+            "Complexity violations remain in edited file(s). "
+            + "Simplify them before finishing:\n\n"
+            + "\n\n".join(blocks)
         ),
     }
 

@@ -532,7 +532,14 @@ def handle_message(
     if method == "initialize":
         pv = params_map.get("protocolVersion")
         protocol_version = pv if isinstance(pv, str) and pv else DEFAULT_PROTOCOL_VERSION
-        return _jsonrpc_result(req_id, {"protocolVersion": protocol_version, "capabilities": {"tools": {}}, "serverInfo": SERVER_INFO})
+        return _jsonrpc_result(
+            req_id,
+            {
+                "protocolVersion": protocol_version,
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+            },
+        )
 
     if method == "ping":
         return _jsonrpc_result(req_id, {})
@@ -550,7 +557,13 @@ def handle_message(
             arguments = {}
         if not isinstance(arguments, dict):
             return _jsonrpc_error(req_id, -32602, "Tool 'arguments' must be an object.")
-        result = _call_tool(tool_name, cast(dict[str, Any], arguments), drive_glob=drive_glob, git_runner=git_runner, lint_runner=lint_runner)
+        result = _call_tool(
+            tool_name,
+            cast(dict[str, Any], arguments),
+            drive_glob=drive_glob,
+            git_runner=git_runner,
+            lint_runner=lint_runner,
+        )
         return _jsonrpc_result(req_id, result)
 
     return _jsonrpc_error(req_id, -32601, f"Method not found: {method}")

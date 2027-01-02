@@ -14,6 +14,7 @@ import unittest
 
 import check_layer_diff
 import prepare_review_bundle
+import review_bundle_renderer
 import review_routing
 
 
@@ -159,7 +160,9 @@ class ReviewRoutingTests(unittest.TestCase):
     def test_routing_summary_includes_atdd_reviewer_model(self) -> None:
         result = _gate_result("vertical", (_decision("tests/dsl/app_dsl.py", "dsl"),))
         routing = review_routing.compute_review_routing(result, {})
-        summary = review_routing.format_routing_summary(routing, mode="vertical", gate_passed=True)
+        summary = review_bundle_renderer.format_routing_summary(
+            routing, mode="vertical", gate_passed=True
+        )
         self.assertIn("`atdd_reviewer_model`: `flash`", summary)
         self.assertIn("focused ATDD diff", summary)
 

@@ -1,10 +1,10 @@
-"""Pure routing and bundle formatting logic for ATDD pre-review bundles."""
+"""Pure routing policy logic for ATDD pre-review bundles."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 from typing import Literal
 
 import check_layer_diff
@@ -103,7 +103,10 @@ def _decide_refactorer(
     if not prod_layers:
         return False, "no production layer files changed"
     if len(decisions) == 1 and total_churn <= REFACTOR_TRIVIAL_MAX_LINES:
-        return False, f"single-file trivial diff ({total_churn} <= {REFACTOR_TRIVIAL_MAX_LINES} lines)"
+        return (
+            False,
+            f"single-file trivial diff ({total_churn} <= {REFACTOR_TRIVIAL_MAX_LINES} lines)",
+        )
     joined = ", ".join(prod_layers)
     return True, f"production layer changes ({joined}; {len(decisions)} files, {total_churn} lines)"
 
@@ -170,7 +173,13 @@ def _decide_atdd_reviewer_model(
     if atdd_churn >= ATDD_INHERIT_CHURN_THRESHOLD:
         return "inherit", f"large ATDD diff ({atdd_churn} >= {ATDD_INHERIT_CHURN_THRESHOLD} lines)"
     if len(atdd_paths) >= ATDD_INHERIT_FILE_THRESHOLD:
-        return "inherit", f"multi-file ATDD diff ({len(atdd_paths)} >= {ATDD_INHERIT_FILE_THRESHOLD} ATDD files)"
+        return (
+            "inherit",
+            (
+                f"multi-file ATDD diff ({len(atdd_paths)} >= "
+                + f"{ATDD_INHERIT_FILE_THRESHOLD} ATDD files)"
+            ),
+        )
     return "flash", "focused ATDD diff"
 
 
@@ -184,7 +193,13 @@ def _decide_code_reviewer_model(
     if total_churn >= INHERIT_CHURN_THRESHOLD:
         return "inherit", f"large diff ({total_churn} >= {INHERIT_CHURN_THRESHOLD} lines)"
     if inline_count >= INHERIT_INLINE_FILE_THRESHOLD:
-        return "inherit", f"multi-file diff ({inline_count} >= {INHERIT_INLINE_FILE_THRESHOLD} inline files)"
+        return (
+            "inherit",
+            (
+                f"multi-file diff ({inline_count} >= "
+                + f"{INHERIT_INLINE_FILE_THRESHOLD} inline files)"
+            ),
+        )
     return "flash", "focused diff"
 
 
@@ -211,90 +226,41 @@ def compute_review_routing(
         test_stat_file_threshold=test_stat_file_threshold,
         test_stat_line_threshold=test_stat_line_threshold,
     )
-    model, model_reason = _decide_code_reviewer_model(files_by_layer, len(inline_files), total_churn)
+    model, model_reason = _decide_code_reviewer_model(
+        files_by_layer, len(inline_files), total_churn
+    )
     return ReviewRouting(
-        needs_refactorer=needs_refactorer, refactorer_reason=refactorer_reason,
-        needs_atdd_reviewer=needs_atdd, atdd_reviewer_reason=atdd_reason,
-        atdd_reviewer_model=atdd_model, atdd_reviewer_model_reason=atdd_model_reason,
-        code_reviewer_model=model, code_reviewer_reason=model_reason,
-        files_by_layer=files_by_layer, inline_diff_files=inline_files,
-        stat_only_test_files=stat_test_files, untracked_files=untracked_files,
+        needs_refactorer=needs_refactorer,
+        refactorer_reason=refactorer_reason,
+        needs_atdd_reviewer=needs_atdd,
+        atdd_reviewer_reason=atdd_reason,
+        atdd_reviewer_model=atdd_model,
+        atdd_reviewer_model_reason=atdd_model_reason,
+        code_reviewer_model=model,
+        code_reviewer_reason=model_reason,
+        files_by_layer=files_by_layer,
+        inline_diff_files=inline_files,
+        stat_only_test_files=stat_test_files,
+        untracked_files=untracked_files,
         total_churn=total_churn,
     )
 
 
-def _format_routing_lines(
-    routing: ReviewRouting,
-    *,
-    mode: str,
-    gate_passed: bool,
-    bundle_path: Path | None = None,
-) -> list[str]:
-    lines = [
-        f"- Mode: `{mode}`",
-        f"- Gate: `{'PASS' if gate_passed else 'FAIL'}`",
-        f"- Total churn: `{routing.total_churn}` lines",
-        f"- `needs_refactorer`: `{str(routing.needs_refactorer).lower()}` ({routing.refactorer_reason})",
-        f"- `needs_atdd_reviewer`: `{str(routing.needs_atdd_reviewer).lower()}` ({routing.atdd_reviewer_reason})",
-        f"- `atdd_reviewer_model`: `{routing.atdd_reviewer_model}` ({routing.atdd_reviewer_model_reason})",
-        f"- `code_reviewer_model`: `{routing.code_reviewer_model}` ({routing.code_reviewer_reason})",
-    ]
-    if bundle_path is not None:
-        lines.append(f"- Bundle: `{bundle_path}`")
-    if routing.files_by_layer:
-        lines.append("- Files by layer:")
-        for layer, paths in routing.files_by_layer.items():
-            lines.append(f"  - `{layer}`: {', '.join(f'`{p}`' for p in paths)}")
-    return lines
-
-
-def format_routing_summary(
-    routing: ReviewRouting,
-    *,
-    mode: str,
-    gate_passed: bool,
-    bundle_path: Path | None = None,
-) -> str:
-    """Format a compact routing summary suitable for CLI stdout."""
-    header = ["=== PRE-REVIEW ROUTING ==="]
-    return "\n".join([*header, *_format_routing_lines(routing, mode=mode, gate_passed=gate_passed, bundle_path=bundle_path)])
-
-
-def render_review_bundle(
-    *,
-    mode: str,
-    gate_report: str,
-    gate_passed: bool,
-    routing: ReviewRouting,
-    diff_stat: str,
-    inline_diff: str,
-    test_stat: str,
-    untracked_contents: Mapping[str, str],
-) -> str:
-    """Render the complete shared markdown bundle for review subagents."""
-    lines = [
-        "# Pre-Review Bundle", "", "## Routing Decision", "",
-        *_format_routing_lines(routing, mode=mode, gate_passed=gate_passed),
-        "", "## Layer-Diff Gate", "", "```text", gate_report.rstrip() or "(empty)", "```",
-        "", "## Diff Stat", "", "```text", diff_stat.rstrip() or "(none)", "```",
-        "", "## Mechanical Test Changes (--stat)", "", "```text",
-        test_stat.rstrip() or "(inlined below or none)", "```",
-        "", "## Inline Diff", "", "```diff", inline_diff.rstrip() or "(none)", "```",
-        "", "## Untracked Files",
-    ]
-    if not untracked_contents:
-        lines.extend(["", "(none)"])
-    else:
-        for rel_path, body in sorted(untracked_contents.items()):
-            lines.extend(["", f"### `{rel_path}`", "", "```text", body.rstrip("\n"), "```"])
-    return "\n".join(lines).rstrip() + "\n"
-
-
 __all__ = [
-    "ATDD_INHERIT_CHURN_THRESHOLD", "ATDD_INHERIT_FILE_THRESHOLD", "ATDD_LAYERS",
-    "INHERIT_CHURN_THRESHOLD", "INHERIT_INLINE_FILE_THRESHOLD",
-    "MECHANICAL_TEST_LAYERS", "PRODUCTION_LAYERS", "REFACTOR_TRIVIAL_MAX_LINES",
-    "TEST_ROOT_BASENAMES", "TEST_STAT_FILE_THRESHOLD", "TEST_STAT_LINE_THRESHOLD",
-    "FileChurn", "ReviewerModel", "ReviewRouting", "compute_review_routing",
-    "format_routing_summary", "parse_numstat", "render_review_bundle",
+    "ATDD_INHERIT_CHURN_THRESHOLD",
+    "ATDD_INHERIT_FILE_THRESHOLD",
+    "ATDD_LAYERS",
+    "INHERIT_CHURN_THRESHOLD",
+    "INHERIT_INLINE_FILE_THRESHOLD",
+    "MECHANICAL_TEST_LAYERS",
+    "PRODUCTION_LAYERS",
+    "REFACTOR_TRIVIAL_MAX_LINES",
+    "TEST_ROOT_BASENAMES",
+    "TEST_STAT_FILE_THRESHOLD",
+    "TEST_STAT_LINE_THRESHOLD",
+    "FileChurn",
+    "ReviewerModel",
+    "ReviewRouting",
+    "compute_review_routing",
+    "parse_numstat",
 ]

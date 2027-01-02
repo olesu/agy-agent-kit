@@ -21,9 +21,19 @@ sys.dont_write_bytecode = True
 CommandRunner = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 WhichFn = Callable[[str], str | None]
 
-_PROJECT_PATH_KEYS: tuple[str, ...] = ("specs_dir", "dsl_dir", "driver_dir", "steps_dir", "doubles_dir", "sources_dir", "e2e_dir")
+_PROJECT_PATH_KEYS: tuple[str, ...] = (
+    "specs_dir",
+    "dsl_dir",
+    "driver_dir",
+    "steps_dir",
+    "doubles_dir",
+    "sources_dir",
+    "e2e_dir",
+)
 _PLUGIN_ROOT = Path.home() / ".gemini" / "config" / "plugins"
-_DEFAULT_LAYER_DIFF_GATE = _PLUGIN_ROOT / "atdd-kit/skills/implement-spec/scripts/check_layer_diff.py"
+_DEFAULT_LAYER_DIFF_GATE = (
+    _PLUGIN_ROOT / "atdd-kit/skills/implement-spec/scripts/check_layer_diff.py"
+)
 _DEFAULT_COMPLEXITY_GUARD = _PLUGIN_ROOT / "complexity-guard/scripts/complexity_guard_hook.py"
 _DEFAULT_STATIC_GUARD = _PLUGIN_ROOT / "static-guard/scripts/static_guard_hook.py"
 _UNITTEST_ZERO_RE = re.compile(r"\bRan 0 tests\b")
@@ -75,13 +85,19 @@ def run_step(
     return proc
 
 
+def _fallback_file(fallback: str | None) -> str | None:
+    if fallback and Path(fallback).is_file():
+        return fallback
+    return None
+
+
 def _resolve_tool(
-    name: str, repo_root: Path, which: WhichFn, fallback: str = ""
+    name: str, repo_root: Path, which: WhichFn, fallback: str | None = None
 ) -> str | None:
     venv_bin = repo_root / ".venv" / "bin" / name
     if venv_bin.is_file() and os.access(venv_bin, os.X_OK):
         return str(venv_bin)
-    return which(name) or (fallback if Path(fallback).is_file() else None)
+    return which(name) or _fallback_file(fallback)
 
 
 def _plugin_script_path(env: Mapping[str, str], var: str, default: Path) -> Path:
@@ -89,25 +105,33 @@ def _plugin_script_path(env: Mapping[str, str], var: str, default: Path) -> Path
     return Path(raw).expanduser() if raw else default
 
 
-def parse_args(
-    argv: Sequence[str] | None, *, env: Mapping[str, str], repo_root: Path
-) -> VerifyConfig:
-    """Parse CLI arguments and environment overrides into VerifyConfig."""
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Verify Python lint, types, docs, ATDD boundaries, and tests."
     )
-    parser.add_argument("--fast", action="store_true", help="Skip pyright, pylint, and tests/e2e.")
+    parser.add_argument(
+        "--fast", action="store_true", help="Skip pyright, pylint, and tests/e2e."
+    )
     parser.add_argument("--target", default=None, help="Test path or tests/<name> shorthand.")
     parser.add_argument("--filter", dest="test_filter", default=None, help="Test -k filter.")
     parser.add_argument("--verbose", action="store_true", help="Show output for passing steps.")
-    parser.add_argument("--mode", default=None, help="ATDD Layer-Diff mode (defaults to ATDD_MODE).")
+    parser.add_argument(
+        "--mode", default=None, help="ATDD Layer-Diff mode (defaults to ATDD_MODE)."
+    )
     parser.add_argument(
         "--allow-protected",
         action="append",
         default=[],
         help="Explicitly approved protected path/glob (repeatable; requires --mode).",
     )
-    parsed = parser.parse_args(argv)
+    return parser
+
+
+def parse_args(
+    argv: Sequence[str] | None, *, env: Mapping[str, str], repo_root: Path
+) -> VerifyConfig:
+    """Parse CLI arguments and environment overrides into VerifyConfig."""
+    parsed = _build_parser().parse_args(argv)
     mode = (parsed.mode or env.get("ATDD_MODE", "")).strip() or None
     allow_protected = tuple(parsed.allow_protected)
     if allow_protected and mode is None:
@@ -184,7 +208,16 @@ def build_test_command(
     if pytest_bin:
         kind, cmd = "pytest", _build_pytest_cmd(repo_root, pytest_bin, resolved_target, fast=fast)
     else:
-        kind, cmd = "unittest", [python_exe, "-B", "-m", "unittest", "discover", "-s", resolved_target or "tests"]
+        kind = "unittest"
+        cmd = [
+            python_exe,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            resolved_target or "tests",
+        ]
     if test_filter:
         cmd.extend(["-k", test_filter])
     return kind, cmd
@@ -225,7 +258,7 @@ def _run_optional_tool(
     *,
     which: WhichFn,
     runner: CommandRunner,
-    fallback: str = "",
+    fallback: str | None = None,
 ) -> int:
     if args is None:
         return 0
@@ -233,7 +266,14 @@ def _run_optional_tool(
     if binary is None:
         print(f"SKIP: {label} (not installed)")
         return 0
-    return run_step(label, [binary, *args], cwd=cfg.repo_root, verbose=cfg.verbose, runner=runner).returncode
+    proc = run_step(
+        label,
+        [binary, *args],
+        cwd=cfg.repo_root,
+        verbose=cfg.verbose,
+        runner=runner,
+    )
+    return proc.returncode
 
 
 def _run_optional_plugin(
@@ -265,6 +305,71 @@ def _run_layer_diff(cfg: VerifyConfig, *, runner: CommandRunner) -> int:
     ).returncode
 
 
+def _build_checks(
+    cfg: VerifyConfig,
+    *,
+    which: WhichFn,
+    runner: CommandRunner,
+) -> list[Callable[[], int]]:
+    checks: list[Callable[[], int]] = [
+        lambda: _run_optional_tool("ruff", "ruff", ["check", "."], cfg, which=which, runner=runner),
+    ]
+    if not cfg.fast:
+        checks.extend(
+            [
+                lambda: _run_optional_tool(
+                    "pyright", "pyright", [], cfg, which=which, runner=runner
+                ),
+                lambda: _run_optional_tool(
+                    "pylint",
+                    "pylint",
+                    _pylint_args(cfg.repo_root),
+                    cfg,
+                    which=which,
+                    runner=runner,
+                ),
+            ]
+        )
+    checks.extend(
+        [
+            lambda: _run_optional_tool(
+                "markdownlint",
+                "markdownlint-cli2",
+                ["**/*.md"],
+                cfg,
+                which=which,
+                runner=runner,
+                fallback="/opt/homebrew/bin/markdownlint-cli2",
+            ),
+            lambda: verify_project_paths(cfg.repo_root),
+            lambda: _run_layer_diff(cfg, runner=runner),
+            lambda: _run_optional_plugin(
+                "complexity guard (changed files)",
+                cfg.complexity_guard,
+                ["--check-changed", "--repo", "."],
+                cfg,
+                runner=runner,
+            ),
+            lambda: _run_optional_plugin(
+                "static guard (changed files)",
+                cfg.static_guard,
+                ["--check-changed", "--repo", "."],
+                cfg,
+                runner=runner,
+            ),
+            lambda: _run_optional_plugin(
+                "static guard (import boundaries)",
+                cfg.static_guard,
+                ["--check-import-boundaries", "--repo", "."],
+                cfg,
+                runner=runner,
+            ),
+            lambda: run_python_tests(cfg, which=which, runner=runner),
+        ]
+    )
+    return checks
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -278,21 +383,7 @@ def main(
     root = repo_root if repo_root is not None else Path.cwd()
     cfg = parse_args(argv, env=active_env, repo_root=root)
 
-    checks: list[Callable[[], int]] = [
-        lambda: _run_optional_tool("ruff", "ruff", ["check", "."], cfg, which=which, runner=runner),
-        *([] if cfg.fast else [
-            lambda: _run_optional_tool("pyright", "pyright", [], cfg, which=which, runner=runner),
-            lambda: _run_optional_tool("pylint", "pylint", _pylint_args(cfg.repo_root), cfg, which=which, runner=runner),
-        ]),
-        lambda: _run_optional_tool("markdownlint", "markdownlint-cli2", ["**/*.md"], cfg, which=which, runner=runner, fallback="/opt/homebrew/bin/markdownlint-cli2"),
-        lambda: verify_project_paths(cfg.repo_root),
-        lambda: _run_layer_diff(cfg, runner=runner),
-        lambda: _run_optional_plugin("complexity guard (changed files)", cfg.complexity_guard, ["--check-changed", "--repo", "."], cfg, runner=runner),
-        lambda: _run_optional_plugin("static guard (changed files)", cfg.static_guard, ["--check-changed", "--repo", "."], cfg, runner=runner),
-        lambda: _run_optional_plugin("static guard (import boundaries)", cfg.static_guard, ["--check-import-boundaries", "--repo", "."], cfg, runner=runner),
-        lambda: run_python_tests(cfg, which=which, runner=runner),
-    ]
-    for step in checks:
+    for step in _build_checks(cfg, which=which, runner=runner):
         code = step()
         if code != 0:
             return code

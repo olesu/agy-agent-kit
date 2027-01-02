@@ -7,7 +7,6 @@ import glob
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -24,11 +23,18 @@ DRIVE_ATDD_GLOB = os.path.expanduser(
 REPO_CONFIG_RELPATH = Path(".agents/project.json")
 DEFAULT_TODO_FILE = "todo.md"
 _MARKDOWNLINT_CONFIG_NAMES = (
-    ".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml", ".markdownlint-cli2.cjs",
-    ".markdownlint-cli2.mjs", ".markdownlint.jsonc", ".markdownlint.json",
-    ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint.cjs", ".markdownlint.mjs",
+    ".markdownlint-cli2.jsonc",
+    ".markdownlint-cli2.yaml",
+    ".markdownlint-cli2.cjs",
+    ".markdownlint-cli2.mjs",
+    ".markdownlint.jsonc",
+    ".markdownlint.json",
+    ".markdownlint.yaml",
+    ".markdownlint.yml",
+    ".markdownlint.cjs",
+    ".markdownlint.mjs",
 )
-_VALID_TODO_RE = re.compile(r"^(?!.*\.\.)[^./\\][^/\\]*\.md\Z", re.DOTALL)
+_FORBIDDEN_TODO_SUBSTRINGS: tuple[str, ...] = ("..", "/", "\\")
 _EXTERNAL_MD_DEFAULT_CONFIG = {
     "MD013": {"line_length": 80, "tables": False, "code_blocks": False}
 }
@@ -39,7 +45,7 @@ LintRunner = Callable[[Path], tuple[int, str]]
 
 
 def bootstrap_lib_path(script_file: str) -> Path:
-    """Locate `<repo>/lib/agent_kit_common.py` from a script (even via symlink) and add `lib/` to `sys.path`."""
+    """Locate `<repo>/lib/agent_kit_common.py` (following symlinks) and add `lib/` to `sys.path`."""
     resolved = Path(script_file).resolve()
     for parent in resolved.parents:
         candidate = parent / "lib" / "agent_kit_common.py"
@@ -119,7 +125,9 @@ def _extract_todo_candidate(
 
 
 def _is_valid_todo_filename(candidate: str) -> bool:
-    return bool(_VALID_TODO_RE.match(candidate))
+    if not candidate.endswith(".md") or candidate.startswith("."):
+        return False
+    return not any(bad in candidate for bad in _FORBIDDEN_TODO_SUBSTRINGS)
 
 
 def resolve_todo_filename(
@@ -196,7 +204,7 @@ def resolve_drive_folders(
     env: Mapping[str, str] | None = None,
     glob_fn: GlobFn = glob.glob,
 ) -> list[Path]:
-    """Resolve external project docs folders: `--drive-dir` > `PROJECT_DOCS_DIR` > `docs_dir` > `drive_glob`."""
+    """Resolve docs folders: `--drive-dir` > `PROJECT_DOCS_DIR` > `docs_dir` > `drive_glob`."""
     if drive_dir is not None:
         return _existing_dir(drive_dir.expanduser())
     env_map = env if env is not None else os.environ
