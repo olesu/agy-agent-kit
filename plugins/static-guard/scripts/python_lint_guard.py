@@ -1,14 +1,11 @@
-"""Python static analysis guard: ruff bug/safety checks, optional pyright, type-ignore block."""
+"""Python static analysis guard: ruff bug/safety checks, optional pyright, inline-disable block."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
-import io
 import json
 from pathlib import Path
-import re
 import subprocess
-import tokenize
 from typing import Any, cast
 
 from agent_kit_common import resolve_tool_binary
@@ -18,11 +15,11 @@ from guard_models import (
     filter_new_findings,
     parse_added_line_numbers,
 )
+from python_inline_disables import find_inline_disables
 
 
 HOMEBREW_RUFF = Path("/opt/homebrew/bin/ruff")
 HOMEBREW_PYRIGHT = Path("/opt/homebrew/bin/pyright")
-_TYPE_IGNORE_RE = re.compile(r"#\s*(type|pyright):\s*ignore\b", re.IGNORECASE)
 
 
 def resolve_ruff_binary(
@@ -161,32 +158,6 @@ def _run_pyright(
     return _parse_pyright_findings(stdout, added_lines)
 
 
-def _find_type_ignores(
-    current_source: str, added_lines: set[int] | None
-) -> tuple[Finding, ...]:
-    hits: list[Finding] = []
-    try:
-        tokens = tokenize.generate_tokens(io.StringIO(current_source).readline)
-        for tok in tokens:
-            if tok.type != tokenize.COMMENT:
-                continue
-            line_no = tok.start[0]
-            if added_lines is not None and line_no not in added_lines:
-                continue
-            if _TYPE_IGNORE_RE.search(tok.string):
-                hits.append(
-                    Finding(
-                        guard="python",
-                        line=line_no,
-                        code="type-ignore",
-                        message=f"Added inline suppression is blocked: {tok.string.strip()}",
-                    )
-                )
-    except (tokenize.TokenError, IndentationError):
-        return ()
-    return tuple(hits)
-
-
 def check_python_file(
     rel_path: str,
     workspace_root: Path,
@@ -199,7 +170,7 @@ def check_python_file(
     pyright_resolver: Callable[[], str | None] | None = None,
     runner: Callable[..., Any] = subprocess.run,
 ) -> tuple[Finding, ...]:
-    """Run diff-filtered ruff, optional pyright, and inline type-ignore checks."""
+    """Run diff-filtered ruff, optional pyright, and inline-disable checks."""
     findings: list[Finding] = []
     added_lines = parse_added_line_numbers(diff_text) if diff_text is not None else None
 
@@ -224,5 +195,7 @@ def check_python_file(
             findings.extend(_run_pyright(pyright_bin, rel_path, workspace_root, added_lines, runner))
 
     if policy.block_inline_disables:
-        findings.extend(_find_type_ignores(current_source, added_lines))
+        findings.extend(
+            find_inline_disables(current_source, added_lines, policy.python_ruff_select)
+        )
     return tuple(findings)

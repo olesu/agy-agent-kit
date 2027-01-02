@@ -13,8 +13,9 @@ code clones.
   and workspace root.
 - **Python Bug/Smell + Type Guard**: Runs diff-filtered `ruff check`
   (`F,B,BLE,S110,S112,E722`), optional `pyright --outputjson` filtered to added
-  lines, and comment-aware blocking of added `# type: ignore` or
-  `# pyright: ignore` comments.
+  lines, and comment-aware blocking of added `# type: ignore`,
+  `# pyright: ignore`, `# noqa` (bare or `python_ruff_select` safety codes),
+  and `# pylint: disable=` directives.
 - **Test-Integrity Guard**: On added lines in test files, blocks skip
   decorators/calls (`@unittest.skip`, `pytest.mark.skip`, `XCTSkip`,
   `@Test(.disabled`), tautologies (`assert True`, `#expect(true)`), swallowed
@@ -60,7 +61,7 @@ Override any field under `"static_guard"` in `.agents/project.json`:
 | `clone_min_lines` | `12` | Minimum normalized lines per clone window |
 | `clone_exclude_globs` | vendored libs | Globs skipped by clone detection |
 | `python_ruff_select` | `F,B,BLE,S110,S112,E722` | Ruff rule selector |
-| `block_inline_disables` | `true` | Block added shellcheck/type disables |
+| `block_inline_disables` | `true` | Block added shellcheck/type/noqa/pylint disables |
 
 Define declarative Python layer-isolation rules at the top level of
 `.agents/project.json` (or inside `"static_guard"`). When

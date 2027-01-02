@@ -307,5 +307,60 @@ class PythonVenvResolverTests(unittest.TestCase):
             self.assertEqual(invoked, [str(venv_ruff), str(venv_pyright)])
 
 
+class PythonInlineDisableTests(unittest.TestCase):
+    def test_blocks_bare_noqa_and_selected_safety_ruff_codes(self) -> None:
+        src = "\n".join([
+            "a = 1  # noqa",
+            "b = 2  # noqa: F401",
+            "c = 3  # noqa: B006, BLE001",
+            "d = 4  # noqa: S110",
+            "e = 5  # noqa: E722",
+        ]) + "\n"
+        policy = models.StaticGuardPolicy(python_lint_guard=False, python_type_guard=False)
+        findings = py_guard.check_python_file("a.py", Path("."), src, None, None, policy)
+        self.assertEqual([(f.code, f.line) for f in findings], [("noqa-disable", i) for i in range(1, 6)])
+
+    def test_allows_unselected_noqa_codes_and_ignores_strings(self) -> None:
+        src = "\n".join([
+            'DOC = "# noqa: F401"',
+            "a = 1  # noqa: E501",
+            "b = 2  # noqa: S101",
+            "c = 3  # noqa: SIM102",
+            "d = 4  # noqa: E731",
+        ]) + "\n"
+        policy = models.StaticGuardPolicy(python_lint_guard=False, python_type_guard=False)
+        self.assertEqual(py_guard.check_python_file("a.py", Path("."), src, None, None, policy), ())
+
+    def test_respects_custom_python_ruff_select_for_noqa(self) -> None:
+        src = "import x  # noqa: E402\nimport y  # noqa: F401\n"
+        policy = models.StaticGuardPolicy(
+            python_lint_guard=False, python_type_guard=False, python_ruff_select="E402"
+        )
+        findings = py_guard.check_python_file("a.py", Path("."), src, None, None, policy)
+        self.assertEqual([(f.code, f.line) for f in findings], [("noqa-disable", 1)])
+
+    def test_blocks_pylint_disable_directives_and_ignores_strings(self) -> None:
+        src = "\n".join([
+            'DOC = "# pylint: disable=all"',
+            "a = 1  # pylint: disable=unused-argument",
+            "b = 2  # pylint: disable-next=invalid-name",
+            "c = 3  # pylint: disable-line=broad-exception-caught",
+        ]) + "\n"
+        policy = models.StaticGuardPolicy(python_lint_guard=False, python_type_guard=False)
+        findings = py_guard.check_python_file("a.py", Path("."), src, None, None, policy)
+        self.assertEqual([(f.code, f.line) for f in findings], [("pylint-disable", i) for i in (2, 3, 4)])
+
+    def test_inline_disables_only_flag_added_lines_and_respect_toggle(self) -> None:
+        src = "a = 1  # noqa: F401\nb = 2  # pylint: disable=unused-variable\n"
+        diff = "@@ -1,1 +1,2 @@\n a = 1  # noqa: F401\n+b = 2  # pylint: disable=unused-variable\n"
+        enabled = models.StaticGuardPolicy(python_lint_guard=False, python_type_guard=False)
+        disabled = models.StaticGuardPolicy(
+            python_lint_guard=False, python_type_guard=False, block_inline_disables=False
+        )
+        findings = py_guard.check_python_file("a.py", Path("."), src, "a = 1  # noqa: F401\n", diff, enabled)
+        self.assertEqual([(f.code, f.line) for f in findings], [("pylint-disable", 2)])
+        self.assertEqual(py_guard.check_python_file("a.py", Path("."), src, None, None, disabled), ())
+
+
 if __name__ == "__main__":
     unittest.main()
